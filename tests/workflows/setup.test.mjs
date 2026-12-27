@@ -26,6 +26,12 @@ test('o template real cobre as oito credenciais e só usa variáveis do .env.exa
   ]);
 });
 
+test('uma só chave do Gemini abastece as duas credenciais, que falham separadas', () => {
+  const real = JSON.parse(fs.readFileSync('configs/credentials.template.json', 'utf8'));
+  const gemini = real.filter(({ type }) => type === 'googlePalmApi');
+  assert.deepEqual(gemini.map(({ id, data }) => [id, data.apiKey]), [['geminiAccount', '${GEMINI_API_KEY}'], ['geminiDemoAccount', '${GEMINI_API_KEY}']]);
+});
+
 test('importação parcial é tratada como falha', () => {
   assert.doesNotThrow(() => assertImported('Successfully imported 8 credentials.', 8, 'credential'));
   assert.doesNotThrow(() => assertImported('Successfully imported 1 workflow.', 1, 'workflow'));
@@ -41,7 +47,9 @@ test('gera segredos aleatórios, deixa as chaves externas vazias e não sobrescr
   const generated = ['N8N_ENCRYPTION_KEY', 'POSTGRES_PASSWORD', 'ONCALL_APP_PASSWORD', 'ONCALL_READER_PASSWORD', 'MCP_OPS_TOKEN', 'GRAFANA_ADMIN_PASSWORD'];
   for (const key of generated) assert.match(env[key], /^[a-f0-9]{48}$/, key);
   assert.equal(new Set(generated.map((key) => env[key])).size, 6);
-  for (const key of ['GEMINI_API_KEY', 'GEMINI_DEMO_API_KEY', 'SLACK_BOT_TOKEN', 'SLACK_SIGNING_SECRET', 'N8N_API_KEY_READ', 'N8N_API_KEY_RETRY']) assert.equal(env[key], '', key);
+  const external = Object.keys(env).filter((key) => !generated.includes(key)).sort();
+  assert.deepEqual(external, ['GEMINI_API_KEY', 'N8N_API_KEY_READ', 'N8N_API_KEY_RETRY', 'SLACK_BOT_TOKEN']);
+  for (const key of external) assert.equal(env[key], '', key);
   assert.throws(() => createEnv('.env.example', target), /já existe/);
   fs.rmSync(dir, { recursive: true });
 });

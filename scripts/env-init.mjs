@@ -22,7 +22,7 @@ export function createEnv(examplePath, targetPath) {
 if (import.meta.main) {
   try {
     createEnv('.env.example', '.env');
-    console.log('.env criado. Preencha as chaves do Gemini, do Slack e da API do n8n.');
+    console.log('.env criado. Preencha a chave do Gemini, o token do Slack e as chaves da API do n8n.');
   } catch (error) {
     console.error(error.message);
     process.exit(1);

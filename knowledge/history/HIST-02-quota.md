@@ -13,4 +13,4 @@ Caso real do módulo anterior, no fluxo de triagem de chamados. Classe: `model_q
 
 **O que resolveu.** Parar os testes e esperar a cota voltar. O chamado seguinte, SUP-14, completou normalmente, sem nenhuma mudança no fluxo.
 
-**Lição.** Repetir logo em seguida só gasta mais cota. Quem monitora não deve usar o mesmo projeto e o mesmo modelo de quem é monitorado.
+**Lição.** Repetir logo em seguida só gasta mais cota. Quem monitora não deve dividir a cota com quem é monitorado. Usar outro modelo já separa as duas, porque o limite é por projeto e por modelo.
