@@ -1,0 +1,158 @@
+{
+  "id": "mcpOpsServer",
+  "name": "mcp-ops-server",
+  "active": true,
+  "nodes": [
+    {
+      "id": "operations-server",
+      "name": "Operations server",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "authentication": "bearerAuth",
+        "path": "oncall-ops",
+        "instructions": "Ferramentas de leitura sobre execuções e falhas dos workflows. Nenhuma altera dados."
+      },
+      "webhookId": "oncall-ops",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "mcpOpsToken",
+          "name": "MCP ops token"
+        }
+      }
+    },
+    {
+      "id": "get-execution-error",
+      "name": "get_execution_error",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        240
+      ],
+      "parameters": {
+        "description": "Explica uma execução do n8n: nó que falhou, mensagem de erro, duração e nós executados. Use primeiro, com o número da execução do incidente.",
+        "workflowId": {
+          "__rl": true,
+          "value": "mcpGetExecutionError",
+          "mode": "list",
+          "cachedResultName": "mcp-get-execution-error"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "execution_id": "={{ $fromAI('execution_id', 'Número da execução que falhou', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      }
+    },
+    {
+      "id": "find-recent-failures",
+      "name": "find_recent_failures",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.9,
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Lista até 10 incidentes anteriores de um workflow, com classe da falha, status e avaliação humana. Use para saber se o problema já aconteceu.",
+        "operation": "executeQuery",
+        "query": "SELECT protocol, failure_class, status, feedback, opened_at\nFROM oncall.v_recent_failures\nWHERE workflow_name = $1 AND status <> 'Open' AND opened_at > now() - make_interval(days => least(greatest($2::int, 1), 30))\nORDER BY opened_at DESC\nLIMIT 10",
+        "options": {
+          "queryReplacement": "={{ [$fromAI('workflow_name', 'Nome exato do workflow', 'string'), $fromAI('days', 'Quantos dias olhar para trás, de 1 a 30', 'number')] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresReader",
+          "name": "Postgres reader"
+        }
+      }
+    },
+    {
+      "id": "get-workflow-health",
+      "name": "get_workflow_health",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.9,
+      "position": [
+        240,
+        240
+      ],
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Mostra a saúde de um workflow nos últimos 7 dias: execuções, erros e falhas tratadas, que o n8n marca como sucesso.",
+        "operation": "executeQuery",
+        "query": "SELECT workflow_name, executions, errors, handled_failures\nFROM oncall.v_workflow_health\nWHERE workflow_name = $1",
+        "options": {
+          "queryReplacement": "={{ [$fromAI('workflow_name', 'Nome exato do workflow', 'string')] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresReader",
+          "name": "Postgres reader"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "get_execution_error": {
+      "ai_tool": [
+        [
+          {
+            "node": "Operations server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "find_recent_failures": {
+      "ai_tool": [
+        [
+          {
+            "node": "Operations server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_workflow_health": {
+      "ai_tool": [
+        [
+          {
+            "node": "Operations server",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "errorHandler"
+  }
+}

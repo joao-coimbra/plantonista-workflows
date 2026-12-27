@@ -366,9 +366,34 @@ CREATE TABLE IF NOT EXISTS triage.tickets (
 );
 
 -- ---------------------------------------------------------------------------
+-- Views das ferramentas MCP. `public.execution_entity` é tabela interna do n8n:
+-- conferir as colunas ao trocar a versão fixada no docker-compose.yml.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE VIEW oncall.v_recent_failures AS
+SELECT workflow_name, protocol, failure_class, status, feedback, opened_at
+FROM oncall.incidents
+WHERE NOT is_test;
+
+CREATE OR REPLACE VIEW oncall.v_workflow_health AS
+SELECT
+  w.name::text AS workflow_name,
+  count(e.id)::int AS executions,
+  (count(e.id) FILTER (WHERE e.status IN ('error', 'crashed')))::int AS errors,
+  (SELECT count(*)::int
+   FROM oncall.occurrences o JOIN oncall.incidents i ON i.id = o.incident_id
+   WHERE i.workflow_id = w.id AND i.source = 'handled' AND NOT i.is_test
+     AND o.seen_at > now() - interval '7 days') AS handled_failures
+FROM public.workflow_entity w
+LEFT JOIN public.execution_entity e
+  ON e."workflowId" = w.id AND e."deletedAt" IS NULL AND e."startedAt" > now() - interval '7 days'
+GROUP BY w.id, w.name;
+
+-- ---------------------------------------------------------------------------
 -- Permissões. oncall_reader só recebe views, uma a uma.
 -- ---------------------------------------------------------------------------
 
 GRANT USAGE ON SCHEMA oncall, demo, triage TO oncall_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA oncall, demo, triage TO oncall_app;
 GRANT USAGE ON SCHEMA oncall TO oncall_reader;
+GRANT SELECT ON oncall.v_recent_failures, oncall.v_workflow_health TO oncall_reader;
