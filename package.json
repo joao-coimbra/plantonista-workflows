@@ -3,12 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.2" },
+  "engines": {
+    "node": ">=24.2"
+  },
   "scripts": {
     "env:init": "node scripts/env-init.mjs",
     "setup": "node scripts/setup.mjs",
     "n8n:export": "node scripts/n8n-export.mjs",
     "n8n:run": "node scripts/n8n-run.mjs",
+    "fault": "node scripts/fault.mjs",
+    "trigger": "node scripts/trigger.mjs",
+    "demo:reset": "node scripts/demo-reset.mjs",
     "test": "node --test \"tests/**/*.test.mjs\""
   }
 }

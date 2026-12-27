@@ -1,0 +1,105 @@
+{
+  "id": "incidentResponse",
+  "name": "incident-response",
+  "active": true,
+  "nodes": [
+    {
+      "id": "workflow-crashed",
+      "name": "Workflow crashed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -100
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "handled-failure",
+      "name": "Handled failure",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        100
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "source",
+              "type": "string"
+            },
+            {
+              "name": "workflow_id",
+              "type": "string"
+            },
+            {
+              "name": "workflow_name",
+              "type": "string"
+            },
+            {
+              "name": "execution_id",
+              "type": "string"
+            },
+            {
+              "name": "failed_node",
+              "type": "string"
+            },
+            {
+              "name": "error_message",
+              "type": "string"
+            },
+            {
+              "name": "input_ref",
+              "type": "string"
+            },
+            {
+              "name": "is_test",
+              "type": "boolean"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "failure-received",
+      "name": "Failure received",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Workflow crashed": {
+      "main": [
+        [
+          {
+            "node": "Failure received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Handled failure": {
+      "main": [
+        [
+          {
+            "node": "Failure received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "errorHandler"
+  }
+}

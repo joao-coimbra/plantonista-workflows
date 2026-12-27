@@ -18,6 +18,11 @@ export function compose(args, { input } = {}) {
 
 const asJson = (query) => `WITH t AS (${query.trim().replace(/;$/, '')}) SELECT coalesce(json_agg(t), '[]') FROM t;`;
 
+/** Roda um script SQL, sem devolver linhas. */
+export function sqlScript(script) {
+  compose(PSQL, { input: script });
+}
+
 /** Uma consulta, com as linhas em objetos. INSERT, UPDATE e DELETE precisam de RETURNING. */
 export function sql(query) {
   return JSON.parse(compose(PSQL, { input: asJson(query) }));

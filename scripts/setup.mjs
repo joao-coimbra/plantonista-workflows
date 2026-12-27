@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
-import { compose, ROOT, waitForN8n } from './lib/compose.mjs';
+import { compose, ROOT, sqlScript, waitForN8n } from './lib/compose.mjs';
 
 /** Troca `${VARIAVEL}` pelo valor, depois de interpretar o JSON, para aspas no segredo não o quebrarem. */
 export function renderCredentials(template, env) {
@@ -58,9 +58,7 @@ export function importCredentials(credentials) {
 }
 
 export function applySchema() {
-  compose(['exec', '-T', 'postgres', 'psql', '-U', 'n8n', '-d', 'n8n', '-v', 'ON_ERROR_STOP=1', '-q', '-f', '-'], {
-    input: fs.readFileSync(path.join(ROOT, 'configs/postgres-schema.sql'), 'utf8'),
-  });
+  sqlScript(fs.readFileSync(path.join(ROOT, 'configs/postgres-schema.sql'), 'utf8'));
 }
 
 export async function importWorkflows(workflows) {

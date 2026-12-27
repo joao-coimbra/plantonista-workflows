@@ -1,0 +1,91 @@
+{
+  "id": "orderSync",
+  "name": "order-sync",
+  "active": true,
+  "nodes": [
+    {
+      "id": "sync-request",
+      "name": "Sync request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "order-sync",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "webhookId": "order-sync"
+    },
+    {
+      "id": "fetch-orders",
+      "name": "Fetch orders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "http://n8n:5678/webhook/mock-orders",
+        "options": {
+          "timeout": 10000
+        }
+      }
+    },
+    {
+      "id": "save-orders",
+      "name": "Save orders",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO demo.orders (order_id, customer, total) VALUES ($1, $2, $3)\nON CONFLICT (order_id) DO UPDATE SET customer = EXCLUDED.customer, total = EXCLUDED.total, synced_at = now()\nRETURNING order_id",
+        "options": {
+          "queryReplacement": "={{ [$json.order_id, $json.customer, $json.total] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Sync request": {
+      "main": [
+        [
+          {
+            "node": "Fetch orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch orders": {
+      "main": [
+        [
+          {
+            "node": "Save orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "incidentResponse"
+  }
+}

@@ -334,6 +334,38 @@ END
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Fluxos de demonstração
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS demo.orders (
+  order_id text PRIMARY KEY,
+  customer text NOT NULL,
+  total numeric NOT NULL,
+  synced_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS demo.faults (
+  name text PRIMARY KEY,
+  enabled boolean NOT NULL DEFAULT false
+);
+INSERT INTO demo.faults (name) VALUES ('orders_api_down'), ('triage_output_limit') ON CONFLICT (name) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS triage.tickets (
+  protocol text PRIMARY KEY,
+  name text NOT NULL,
+  email text NOT NULL,
+  subject text NOT NULL,
+  message text NOT NULL,
+  status text NOT NULL DEFAULT 'Received' CHECK (status IN ('Received', 'Triaged', 'Error')),
+  category text CHECK (category IN ('technical', 'billing', 'access', 'other')),
+  priority text CHECK (priority IN ('high', 'medium', 'low')),
+  summary text,
+  error_detail text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ---------------------------------------------------------------------------
 -- Permissões. oncall_reader só recebe views, uma a uma.
 -- ---------------------------------------------------------------------------
 
