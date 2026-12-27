@@ -1,0 +1,279 @@
+{
+  "id": "knowledgeIngestion",
+  "name": "knowledge-ingestion",
+  "active": false,
+  "nodes": [
+    {
+      "id": "start-ingestion",
+      "name": "Start ingestion",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "read-files",
+      "name": "Read files",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/knowledge/**/*.md",
+        "options": {}
+      }
+    },
+    {
+      "id": "extract-text",
+      "name": "Extract text",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "text",
+        "options": {}
+      }
+    },
+    {
+      "id": "parse-header",
+      "name": "Parse header",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Runbooks e histórico respondem à busca. As fichas entram só como contexto do serviço.\nconst TIERS = { runbook: 'curated', history: 'curated', service: 'service' };\n\nreturn $input.all().map(({ json }) => {\n  const match = json.data.replace(/\\r\\n/g, '\\n').match(/^---\\n([\\s\\S]+?)\\n---\\n([\\s\\S]+)$/);\n  if (!match) throw new Error('Documento sem cabeçalho: ' + json.data.slice(0, 60));\n  const fields = Object.fromEntries(match[1].split('\\n').map((line) => {\n    const colon = line.indexOf(':');\n    return [line.slice(0, colon).trim(), line.slice(colon + 1).trim()];\n  }));\n  const tier = TIERS[fields.kind];\n  if (!fields.doc_id || !tier) throw new Error('Cabeçalho incompleto: ' + match[1]);\n  return { json: {\n    doc_id: fields.doc_id, kind: fields.kind, tier, title: fields.title, workflow: fields.workflow ?? '',\n    ingestion_id: $execution.id, text: match[2].trim(),\n  } };\n});"
+      }
+    },
+    {
+      "id": "save-chunks",
+      "name": "Save chunks",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.4,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "mode": "insert",
+        "tableName": "oncall.knowledge",
+        "options": {
+          "skipInitializationCheck": true
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      }
+    },
+    {
+      "id": "embeddings",
+      "name": "Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        820,
+        220
+      ],
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "geminiAccount",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "id": "document",
+      "name": "Document",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        220
+      ],
+      "parameters": {
+        "dataType": "json",
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "doc_id",
+                "value": "={{ $json.doc_id }}"
+              },
+              {
+                "name": "kind",
+                "value": "={{ $json.kind }}"
+              },
+              {
+                "name": "tier",
+                "value": "={{ $json.tier }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              },
+              {
+                "name": "workflow",
+                "value": "={{ $json.workflow }}"
+              },
+              {
+                "name": "ingestion_id",
+                "value": "={{ $json.ingestion_id }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "splitter",
+      "name": "Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        980,
+        420
+      ],
+      "parameters": {
+        "chunkSize": 1500,
+        "chunkOverlap": 150,
+        "options": {}
+      }
+    },
+    {
+      "id": "remove-previous-version",
+      "name": "Remove previous version",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM oncall.knowledge\nWHERE metadata->>'tier' <> 'incident' AND metadata->>'ingestion_id' IS DISTINCT FROM $1\nRETURNING metadata->>'doc_id' AS doc_id",
+        "options": {
+          "queryReplacement": "={{ [$execution.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      },
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Start ingestion": {
+      "main": [
+        [
+          {
+            "node": "Read files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read files": {
+      "main": [
+        [
+          {
+            "node": "Extract text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text": {
+      "main": [
+        [
+          {
+            "node": "Parse header",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse header": {
+      "main": [
+        [
+          {
+            "node": "Save chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save chunks": {
+      "main": [
+        [
+          {
+            "node": "Remove previous version",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Save chunks",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document": {
+      "ai_document": [
+        [
+          {
+            "node": "Save chunks",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Document",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
