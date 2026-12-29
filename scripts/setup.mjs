@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { parseEnv } from 'node:util';
-import { compose, ROOT, sqlScript, waitForN8n } from './lib/compose.mjs';
+import { compose, ROOT, sql, sqlScript, waitForN8n } from './lib/compose.mjs';
 
 /** Troca `${VARIAVEL}` pelo valor, depois de interpretar o JSON, para aspas no segredo não o quebrarem. */
 export function renderCredentials(template, env) {
@@ -61,11 +62,32 @@ export function applySchema() {
   sqlScript(fs.readFileSync(path.join(ROOT, 'configs/postgres-schema.sql'), 'utf8'));
 }
 
+/** Fluxos ativos que atendem por URL: webhook, formulário e servidor MCP. */
+export function webhookWorkflowIds(workflows) {
+  return workflows
+    .filter(({ active, nodes }) => active && nodes.some(({ type }) => /\.(webhook|formTrigger|mcpTrigger)$/.test(type)))
+    .map(({ id }) => id);
+}
+
+/** O n8n se declara pronto antes de ativar os fluxos. Até lá, um webhook novo responde 404. */
+async function waitForWebhooks(ids, { timeoutMs = 60_000 } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  let missing = ids;
+  while (missing.length) {
+    const registered = new Set(sql('SELECT DISTINCT "workflowId" AS id FROM webhook_entity').map(({ id }) => id));
+    missing = ids.filter((id) => !registered.has(id));
+    if (!missing.length) return;
+    if (Date.now() > deadline) throw new Error(`Webhook não registrado: ${missing.join(', ')}. Veja \`docker compose logs n8n\`.`);
+    await sleep(1000);
+  }
+}
+
 export async function importWorkflows(workflows) {
   if (!workflows.length) return;
   assertImported(importInto('import:workflow', workflows, '--activeState=fromJson'), workflows.length, 'workflow');
   compose(['restart', 'n8n', 'n8n-worker']);
   await waitForN8n();
+  await waitForWebhooks(webhookWorkflowIds(workflows));
 }
 
 if (import.meta.main) {

@@ -6,7 +6,7 @@ import { parseEnv } from 'node:util';
 import { test } from 'node:test';
 import { createEnv } from '../../scripts/env-init.mjs';
 import { cleanWorkflow } from '../../scripts/n8n-export.mjs';
-import { assertImported, renderCredentials } from '../../scripts/setup.mjs';
+import { assertImported, loadWorkflows, renderCredentials, webhookWorkflowIds } from '../../scripts/setup.mjs';
 
 const template = '[{"id":"mcpOpsToken","name":"MCP ops token","type":"httpBearerAuth","data":{"token":"${MCP_OPS_TOKEN}"}}]';
 
@@ -37,6 +37,18 @@ test('importação parcial é tratada como falha', () => {
   assert.doesNotThrow(() => assertImported('Successfully imported 1 workflow.', 1, 'workflow'));
   assert.throws(() => assertImported('Successfully imported 7 credentials.', 8, 'credential'), /8/);
   assert.throws(() => assertImported('An error occurred while importing credentials.', 8, 'credential'), /An error occurred/);
+});
+
+test('a instalação sabe de quais fluxos esperar o webhook', () => {
+  const flow = (id, active, ...types) => ({ id, active, nodes: types.map((type) => ({ type })) });
+  assert.deepEqual(webhookWorkflowIds([
+    flow('hook', true, 'n8n-nodes-base.webhook'),
+    flow('form', true, 'n8n-nodes-base.postgres', 'n8n-nodes-base.formTrigger'),
+    flow('mcp', true, '@n8n/n8n-nodes-langchain.mcpTrigger'),
+    flow('desligado', false, 'n8n-nodes-base.webhook'),
+    flow('semGatilho', true, 'n8n-nodes-base.respondToWebhook', 'n8n-nodes-base.errorTrigger'),
+  ]), ['hook', 'form', 'mcp']);
+  assert.deepEqual(webhookWorkflowIds(loadWorkflows()).sort(), ['mcpOpsServer', 'mockOrdersApi', 'orderSync', 'ticketTriage']);
 });
 
 test('gera segredos aleatórios, deixa as chaves externas vazias e não sobrescreve', () => {
