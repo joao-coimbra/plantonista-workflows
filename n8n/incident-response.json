@@ -512,6 +512,614 @@
       "parameters": {
         "jsCode": "// Sem resposta no prazo, o nó do Slack devolve a própria entrada, sem o campo data.\nconst { data } = $input.first().json;\nconst { incident_id, protocol, status } = $('Decide route').first().json;\nconst decision = !data ? 'expired' : data.approved === true ? 'approved' : 'rejected';\n\nreturn [{ json: { incident_id, protocol, status, decision } }];"
       }
+    },
+    {
+      "id": "action-approved",
+      "name": "Action approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        -180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "action-approved",
+              "leftValue": "={{ $json.status === 'Awaiting_Approval' && $json.decision === 'approved' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "start-action",
+      "name": "Start action",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2640,
+        -300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM oncall.start_action($1::bigint)",
+        "options": {
+          "queryReplacement": "={{ [$json.incident_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      },
+      "alwaysOutputData": true,
+      "notes": "Único lugar que grava a aprovação. Sem linhas, nada pode ser executado."
+    },
+    {
+      "id": "still-open",
+      "name": "Still open?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        -300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "still-open",
+              "leftValue": "={{ Boolean($json.occurrence_id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "one-at-a-time",
+      "name": "One at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        3080,
+        -400
+      ],
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      }
+    },
+    {
+      "id": "retry-or-reprocess",
+      "name": "Retry or reprocess?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3300,
+        -300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "retry-or-reprocess",
+              "leftValue": "={{ $('Decide route').first().json.detail.suggested_action === 'retry_execution' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "retry-execution",
+      "name": "Retry execution",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3520,
+        -400
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://n8n:5678/api/v1/executions/{{ encodeURIComponent($json.execution_id) }}/retry",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "n8nApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"loadWorkflow\":true}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Não há nó nativo para reexecutar. A resposta só chega quando a execução termina.",
+      "credentials": {
+        "n8nApi": {
+          "id": "n8nApiRetry",
+          "name": "n8n API retry"
+        }
+      }
+    },
+    {
+      "id": "reprocess-ticket",
+      "name": "Reprocess ticket",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        3520,
+        -200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Normalize failure').first().json.workflow_id }}"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "protocol": "={{ $json.input_ref }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "protocol",
+              "displayName": "protocol",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Chama o fluxo que relatou a falha. Uma referência fixa criaria um ciclo, e o n8n não publicaria nenhum dos dois."
+    },
+    {
+      "id": "read-outcome",
+      "name": "Read outcome",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        -300
+      ],
+      "parameters": {
+        "jsCode": "// Só um status de sucesso conta. Erro, recusa e tempo esgotado chegam aqui sem ele.\nconst { occurrence_id } = $('One at a time').first().json;\nconst { status } = $input.first().json;\n\nreturn [{ json: { occurrence_id, outcome: ['success', 'Triaged'].includes(status) ? 'recovered' : 'failed' } }];"
+      }
+    },
+    {
+      "id": "finish-occurrence",
+      "name": "Finish occurrence",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3960,
+        -300
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT oncall.finish_occurrence($1::bigint, $2)",
+        "options": {
+          "queryReplacement": "={{ [$json.occurrence_id, $json.outcome] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      }
+    },
+    {
+      "id": "finish-action",
+      "name": "Finish action",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        3300,
+        -520
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM oncall.finish_action($1::bigint)",
+        "options": {
+          "queryReplacement": "={{ [$('Read decision').first().json.incident_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "close-incident",
+      "name": "Close incident",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        2640,
+        -60
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT oncall.move_incident($1::bigint, ARRAY[$2], $3, $4::jsonb) AS moved",
+        "options": {
+          "queryReplacement": "={{ [$json.incident_id, $json.status, { approved: 'Resolved', rejected: 'Rejected', expired: 'Expired' }[$json.decision], $json.decision === 'approved' ? '{\"action_result\":\"manual\"}' : $json.decision === 'expired' ? '{\"reason\":\"no_answer\"}' : '{}'] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      },
+      "notes": "Rejeitado, prazo vencido ou corrigido à mão."
+    },
+    {
+      "id": "build-result-message",
+      "name": "Build result message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nconst { protocol, status: asked, decision } = $('Read decision').first().json;\nconst { detail } = $('Decide route').first().json;\nconst failure = $('Normalize failure').first().json;\nconst approved = asked === 'Awaiting_Approval' && decision === 'approved';\n\nconst plain = (text) => [{ json: { text, ask: false } }];\nconst closed = 'o ' + protocol + ' já estava encerrado. Nada foi executado.';\nif (approved && !result.pending) return plain('Aprovação ignorada: ' + closed);\n// Venceu e já tinha sido fechado por uma falha mais nova, que abriu o próprio aviso.\nif (!approved && !result.moved) return decision === 'expired' ? [] : plain('Resposta ignorada: ' + closed);\n\n// O Slack recusa bloco com mais de 3.000 caracteres. O corte é por campo, para o fim da mensagem nunca sumir.\nconst clip = (text, max) => {\n  const safe = String(text ?? '').trim().replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n  return safe.length <= max ? safe : safe.slice(0, max - 1).replace(/&[a-z]*$/, '') + '…';\n};\nconst list = (values) => {\n  const shown = values.slice(0, 10).map((value) => clip(value, 20));\n  if (values.length > shown.length) return shown.join(', ') + ' e mais ' + (values.length - shown.length);\n  return shown.length > 1 ? shown.slice(0, -1).join(', ') + ' e ' + shown.at(-1) : shown[0];\n};\nconst plural = (values, one, many) => (values.length === 1 ? one : many) + ' ' + list(values);\n\nconst header = (icon, label) => [icon + ' ' + protocol, clip(failure.workflow_name, 80), label].join(' · ');\nconst recovered = (count) => (count === 0 ? 'Nenhuma ocorrência recuperada.' : count === 1 ? '1 ocorrência recuperada.' : count + ' ocorrências recuperadas.');\n\nlet summary;\nif (approved && !result.pending.length) summary = header('✅', 'resolvido') + '\\n' + recovered(result.recovered);\nelse if (approved) {\n  const refs = result.pending.map(({ execution_id, input_ref }) => (failure.source === 'handled' ? input_ref : execution_id));\n  const pending = failure.source === 'handled' ? plural(refs, 'chamado', 'chamados') : plural(refs, 'execução', 'execuções');\n  summary = header('❌', 'ação falhou') + '\\n' + recovered(result.recovered) + ' Pendentes: ' + pending + '.';\n} else if (decision === 'expired') return plain(header('⌛', 'prazo vencido') + '\\nNinguém respondeu a tempo. Nada foi executado.');\nelse if (decision === 'rejected') summary = header('🚫', 'rejeitado') + '\\nNada foi executado.';\nelse summary = header('✅', 'resolvido') + '\\nCorrigido à mão.';\n\nreturn [{ json: { text: [summary, 'Diagnóstico: ' + clip(detail.probable_cause, 500), 'O diagnóstico estava correto?'].join('\\n\\n'), ask: true } }];"
+      }
+    },
+    {
+      "id": "ask-for-feedback",
+      "name": "Ask for feedback?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4400,
+        -180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ask-for-feedback",
+              "leftValue": "={{ $json.ask }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ask-feedback",
+      "name": "Ask feedback",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        4620,
+        -280
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#plantao-workflows"
+        },
+        "message": "={{ $json.text.replaceAll('&', '&amp;') }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Sim",
+            "disapproveLabel": "Não"
+          }
+        },
+        "options": {
+          "appendAttribution": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 24,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "webhookId": "incident-response-ask-feedback",
+      "notes": "O n8n desfaz um escape neste tipo de mensagem. Por isso o & vai escapado de novo.",
+      "credentials": {
+        "slackApi": {
+          "id": "slackAccount",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "id": "notify-result",
+      "name": "Notify result",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        4620,
+        -80
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#plantao-workflows"
+        },
+        "messageType": "text",
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "webhookId": "incident-response-notify-result",
+      "credentials": {
+        "slackApi": {
+          "id": "slackAccount",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "id": "read-feedback",
+      "name": "Read feedback",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        -280
+      ],
+      "parameters": {
+        "jsCode": "// Sem resposta em 24 horas, a avaliação fica vazia.\nconst { data } = $input.first().json;\nif (!data) return [];\n\nreturn [{ json: { incident_id: $('Read decision').first().json.incident_id, feedback: data.approved === true ? 'correct' : 'incorrect' } }];"
+      }
+    },
+    {
+      "id": "save-feedback",
+      "name": "Save feedback",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        5060,
+        -280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH saved AS MATERIALIZED (\n  SELECT id, oncall.move_incident(id, ARRAY[status], status, jsonb_build_object('feedback', $2::text)) AS ok\n  FROM oncall.incidents WHERE id = $1::bigint\n)\nSELECT i.protocol, i.fingerprint, i.workflow_name, i.failed_node, i.error_message, i.failure_class, i.probable_cause, i.recommendation,\n  i.status, i.action_result, i.is_test, $2::text AS feedback\nFROM saved JOIN oncall.incidents i USING (id) WHERE saved.ok",
+        "options": {
+          "queryReplacement": "={{ [$json.incident_id, $json.feedback] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      }
+    },
+    {
+      "id": "build-lesson",
+      "name": "Build lesson",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        -280
+      ],
+      "parameters": {
+        "jsCode": "// Só diagnóstico confirmado por uma pessoa entra na base. Caso de teste, nunca.\nconst incident = $input.first().json;\nif (incident.feedback !== 'correct' || incident.is_test) return [];\n\n// O texto inteiro cabe em um trecho de 1.500 caracteres.\nconst cut = (text, max) => (String(text ?? '').length <= max ? String(text ?? '') : String(text).slice(0, max - 1) + '…');\nconst RESULTS = { recovered: 'recuperado depois da ação aprovada', manual: 'corrigido à mão', failed: 'a ação aprovada não recuperou todas as ocorrências' };\nconst { protocol, fingerprint, failure_class } = incident;\nconst workflow = cut(incident.workflow_name, 80);\nconst title = 'Incidente ' + protocol + ': ' + workflow + ', nó ' + cut(incident.failed_node ?? 'não informado', 80);\n\nreturn [{ json: {\n  doc_id: protocol, kind: 'incident', tier: 'incident', title, workflow, fingerprint,\n  text: [\n    '# ' + title,\n    'Erro: ' + cut(incident.error_message, 350),\n    'Classe: ' + failure_class,\n    'Causa confirmada: ' + cut(incident.probable_cause, 350),\n    'Recomendação: ' + cut(incident.recommendation, 350),\n    'Resultado: ' + (RESULTS[incident.action_result] ?? 'ação rejeitada pela pessoa'),\n  ].join('\\n'),\n} }];"
+      }
+    },
+    {
+      "id": "save-lesson",
+      "name": "Save lesson",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.4,
+      "position": [
+        5500,
+        -280
+      ],
+      "parameters": {
+        "mode": "insert",
+        "tableName": "oncall.knowledge",
+        "options": {
+          "skipInitializationCheck": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      }
+    },
+    {
+      "id": "embeddings",
+      "name": "Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        5440,
+        -60
+      ],
+      "parameters": {
+        "modelName": "models/gemini-embedding-001"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "geminiAccount",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "id": "document",
+      "name": "Document",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        5600,
+        -60
+      ],
+      "parameters": {
+        "dataType": "json",
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "doc_id",
+                "value": "={{ $json.doc_id }}"
+              },
+              {
+                "name": "kind",
+                "value": "={{ $json.kind }}"
+              },
+              {
+                "name": "tier",
+                "value": "={{ $json.tier }}"
+              },
+              {
+                "name": "title",
+                "value": "={{ $json.title }}"
+              },
+              {
+                "name": "workflow",
+                "value": "={{ $json.workflow }}"
+              },
+              {
+                "name": "fingerprint",
+                "value": "={{ $json.fingerprint }}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "splitter",
+      "name": "Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        5600,
+        140
+      ],
+      "parameters": {
+        "chunkSize": 1500,
+        "chunkOverlap": 150,
+        "options": {}
+      }
+    },
+    {
+      "id": "remove-previous-lesson",
+      "name": "Remove previous lesson",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        5820,
+        -280
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DELETE FROM oncall.knowledge\nWHERE metadata->>'tier' = 'incident' AND metadata->>'fingerprint' = $1 AND metadata->>'doc_id' <> $2\nRETURNING metadata->>'doc_id' AS doc_id",
+        "options": {
+          "queryReplacement": "={{ [$('Build lesson').first().json.fingerprint, $('Build lesson').first().json.doc_id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      },
+      "executeOnce": true
     }
   ],
   "connections": {
@@ -663,6 +1271,283 @@
           {
             "node": "Read decision",
             "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read decision": {
+      "main": [
+        [
+          {
+            "node": "Action approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Action approved?": {
+      "main": [
+        [
+          {
+            "node": "Start action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Close incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start action": {
+      "main": [
+        [
+          {
+            "node": "Still open?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still open?": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build result message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a time": {
+      "main": [
+        [
+          {
+            "node": "Finish action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Retry or reprocess?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry or reprocess?": {
+      "main": [
+        [
+          {
+            "node": "Retry execution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reprocess ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retry execution": {
+      "main": [
+        [
+          {
+            "node": "Read outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reprocess ticket": {
+      "main": [
+        [
+          {
+            "node": "Read outcome",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read outcome": {
+      "main": [
+        [
+          {
+            "node": "Finish occurrence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish occurrence": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finish action": {
+      "main": [
+        [
+          {
+            "node": "Build result message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Close incident": {
+      "main": [
+        [
+          {
+            "node": "Build result message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build result message": {
+      "main": [
+        [
+          {
+            "node": "Ask for feedback?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for feedback?": {
+      "main": [
+        [
+          {
+            "node": "Ask feedback",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask feedback": {
+      "main": [
+        [
+          {
+            "node": "Read feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read feedback": {
+      "main": [
+        [
+          {
+            "node": "Save feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save feedback": {
+      "main": [
+        [
+          {
+            "node": "Build lesson",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build lesson": {
+      "main": [
+        [
+          {
+            "node": "Save lesson",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save lesson": {
+      "main": [
+        [
+          {
+            "node": "Remove previous lesson",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Save lesson",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Document": {
+      "ai_document": [
+        [
+          {
+            "node": "Save lesson",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Document",
+            "type": "ai_textSplitter",
             "index": 0
           }
         ]

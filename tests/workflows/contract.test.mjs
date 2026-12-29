@@ -28,6 +28,17 @@ test('existem os workflows da demonstração', () => {
   for (const name of ['order-sync', 'mock-orders-api', 'ticket-triage', 'incident-response']) assert.ok(names.includes(name), name);
 });
 
+// O n8n só publica um fluxo depois dos que ele chama. Em um ciclo, nenhum dos dois é publicado.
+test('fluxos não se chamam em círculo por referência fixa', () => {
+  const calls = new Map(workflows.map(({ workflow }) => [workflow.id, workflow.nodes
+    .map(({ parameters }) => parameters.workflowId?.value).filter((id) => id && !id.startsWith('='))]));
+  const visit = (id, path) => {
+    assert.ok(!path.includes(id), [...path, id].join(' > '));
+    for (const next of calls.get(id) ?? []) visit(next, [...path, id]);
+  };
+  for (const id of calls.keys()) visit(id, []);
+});
+
 for (const { file, workflow } of workflows) {
   test(`${file}: nome e ID são os do projeto`, () => {
     assert.equal(workflow.name, file);

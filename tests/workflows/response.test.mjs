@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import { sqlTx } from '../../scripts/lib/compose.mjs';
+import { lit, register } from '../lib/sql.mjs';
 import { loadWorkflow, node, runCode } from '../lib/workflows.mjs';
 
 const RESPONSE = 'incident-response';
@@ -215,10 +217,11 @@ test('os prazos do Slack são os do banco', () => {
   const setting = (key) => Number(schema.match(new RegExp(`'${key}', (\\d+)`))[1]);
   assert.equal(minutes('Ask approval'), setting('approval_minutes'));
   assert.equal(minutes('Ask manual fix'), setting('manual_minutes'));
+  assert.equal(minutes('Ask feedback'), 1440);
 });
 
 test('mensagens saem no canal do projeto, sem propaganda do n8n', () => {
-  assert.ok(slackNodes().length >= 3);
+  assert.ok(slackNodes().length >= 5);
   for (const { name, parameters } of slackNodes()) {
     assert.deepEqual([parameters.channelId.mode, parameters.channelId.value], ['name', '#plantao-workflows'], name);
     if (parameters.operation === 'sendAndWait') assert.equal(parameters.options.appendAttribution, false, name);
@@ -240,9 +243,9 @@ test('nenhuma mensagem sai antes de o banco ser gravado', () => {
   assert.deepEqual(slackNodes().map(({ name }) => name).filter((name) => reached.has(name)), []);
 });
 
-test('só a investigação pode falhar sem derrubar o plantonista', () => {
+test('só a investigação e as ações podem falhar sem derrubar o plantonista', () => {
   const tolerant = loadWorkflow(RESPONSE).nodes.filter(({ onError, continueOnFail }) => onError || continueOnFail).map(({ name, onError }) => [name, onError]);
-  assert.deepEqual(tolerant, [['Investigate', 'continueErrorOutput']]);
+  assert.deepEqual(tolerant, [['Investigate', 'continueErrorOutput'], ['Retry execution', 'continueRegularOutput'], ['Reprocess ticket', 'continueRegularOutput']]);
 });
 
 // ---------------------------------------------------------------------------
@@ -256,6 +259,193 @@ test('aprovado, rejeitado e sem resposta são coisas diferentes', () => {
   assert.equal(decision({ data: { approved: false } }).decision, 'rejected');
   // Prazo vencido: o nó do Slack devolve a própria entrada, sem `data`.
   assert.equal(decision(message(diagnosed())[0]).decision, 'expired');
+});
+
+// ---------------------------------------------------------------------------
+// Ação aprovada
+// ---------------------------------------------------------------------------
+
+/** Nós alcançados a partir das entradas sem passar por `barrier`. */
+function reachedWithout(barrier) {
+  const { connections } = loadWorkflow(RESPONSE);
+  const reached = new Set();
+  const visit = (name) => {
+    if (name === barrier || reached.has(name)) return;
+    reached.add(name);
+    for (const { node: next } of (connections[name]?.main ?? []).flat()) visit(next);
+  };
+  ['Workflow crashed', 'Handled failure'].forEach(visit);
+  return reached;
+}
+
+test('não existe caminho até uma ação que não passe pelo registro da aprovação', () => {
+  const reached = reachedWithout('Start action');
+  assert.ok(reached.has('Read decision'));
+  for (const action of ['Retry execution', 'Reprocess ticket']) {
+    assert.ok(node(loadWorkflow(RESPONSE), action));
+    assert.equal(reached.has(action), false, action);
+  }
+  assert.match(node(loadWorkflow(RESPONSE), 'Start action').parameters.query, /oncall\.start_action\(/);
+});
+
+test('a reexecução usa a versão atual do fluxo, espera 120 segundos e não se repete sozinha', () => {
+  const retry = node(loadWorkflow(RESPONSE), 'Retry execution');
+  assert.equal(evaluate(retry.parameters.url.replace(/^=(.*)\{\{(.*)\}\}(.*)$/, "={{ '$1' + ($2) + '$3' }}"), { execution_id: '41' }), 'http://n8n:5678/api/v1/executions/41/retry');
+  assert.deepEqual([retry.parameters.method, JSON.parse(retry.parameters.jsonBody), retry.parameters.options.timeout], ['POST', { loadWorkflow: true }, 120_000]);
+  assert.equal(retry.retryOnFail ?? false, false);
+  assert.equal(retry.credentials.n8nApi.name, 'n8n API retry');
+});
+
+test('o reprocessamento volta para o fluxo que relatou a falha', () => {
+  const { workflowId, workflowInputs } = node(loadWorkflow(RESPONSE), 'Reprocess ticket').parameters;
+  const $ = (name) => ({ first: () => ({ json: { 'Normalize failure': { workflow_id: 'ticketTriage' } }[name] }) });
+  assert.equal(new Function('$', `return ${workflowId.value.match(/^=\{\{([\s\S]*)\}\}$/)[1]};`)($), 'ticketTriage');
+  assert.equal(evaluate(workflowInputs.value.protocol, { input_ref: 'SUP-12' }), 'SUP-12');
+});
+
+const outcome = (json) => runCode(RESPONSE, 'Read outcome', { input: [json], nodes: { 'One at a time': [{ occurrence_id: '9', execution_id: '41', input_ref: null }] } })[0];
+
+test('só conta como recuperado o que terminou bem', () => {
+  assert.deepEqual(outcome({ id: '60', status: 'success' }), { occurrence_id: '9', outcome: 'recovered' });
+  assert.equal(outcome({ protocol: 'SUP-12', status: 'Triaged' }).outcome, 'recovered');
+  const failures = [
+    { id: '60', status: 'error' }, { id: '60', status: 'waiting' }, { protocol: 'SUP-12', status: 'Error' },
+    { error: { status: 404, message: 'Not Found' } }, { error: { status: 409, message: 'already succeeded' } }, { error: 'timeout of 120000ms exceeded' },
+    // Nó que lança com "continuar" devolve a própria entrada.
+    { occurrence_id: '9', execution_id: '41', input_ref: null }, {},
+  ];
+  for (const failure of failures) assert.equal(outcome(failure).outcome, 'failed', JSON.stringify(failure));
+});
+
+// ---------------------------------------------------------------------------
+// Resultado
+// ---------------------------------------------------------------------------
+
+const closing = (result, { status = 'Awaiting_Approval', decision: answer = 'approved', failure = {}, investigation = diagnosed() } = {}) => runCode(RESPONSE, 'Build result message', {
+  input: [result],
+  nodes: {
+    'Normalize failure': [{ ...FAILURE, ...failure }], 'Decide route': [decide(investigation, failure)],
+    'Read decision': [{ incident_id: '7', protocol: 'INC-7', status, decision: answer }],
+  },
+});
+const QUESTION = 'O diagnóstico estava correto?';
+
+test('resolvido diz quantas foram recuperadas e pede a avaliação', () => {
+  const [{ text: result, ask }] = closing({ status: 'Resolved', recovered: 2, pending: [] });
+  assert.match(result, /^✅ INC-7 · order-sync · resolvido\n2 ocorrências recuperadas\./);
+  assert.ok(result.includes('Diagnóstico: A API de pedidos respondeu 503'));
+  assert.ok(result.endsWith(QUESTION));
+  assert.equal(ask, true);
+  assert.match(closing({ status: 'Resolved', recovered: 1, pending: [] })[0].text, /1 ocorrência recuperada\./);
+});
+
+test('ação incompleta lista o que ficou de fora', () => {
+  const pending = [{ execution_id: '41', input_ref: null }, { execution_id: '43', input_ref: null }];
+  const [{ text: result, ask }] = closing({ status: 'Action_Failed', recovered: 1, pending });
+  assert.match(result, /^❌ INC-7 · order-sync · ação falhou\n1 ocorrência recuperada\. Pendentes: execuções 41 e 43\./);
+  assert.equal(ask, true);
+  const tickets = closing({ status: 'Action_Failed', recovered: 0, pending: [{ execution_id: '52', input_ref: 'SUP-12' }] }, { failure: HANDLED, investigation: diagnosed({ suggested_action: 'reprocess_input' }) });
+  assert.match(tickets[0].text, /Nenhuma ocorrência recuperada\. Pendentes: chamado SUP-12\./);
+});
+
+test('aprovação de incidente encerrado não executa nada e diz por quê', () => {
+  assert.deepEqual(closing({}), [{ text: 'Aprovação ignorada: o INC-7 já estava encerrado. Nada foi executado.', ask: false }]);
+});
+
+test('rejeitar, corrigir à mão e deixar vencer têm mensagens próprias', () => {
+  const [rejected] = closing({ moved: true }, { decision: 'rejected' });
+  assert.match(rejected.text, /^🚫 INC-7 · order-sync · rejeitado\nNada foi executado\./);
+  assert.equal(rejected.ask, true);
+  const [manual] = closing({ moved: true }, { status: 'Manual_Action', investigation: diagnosed({ suggested_action: 'none' }) });
+  assert.match(manual.text, /^✅ INC-7 · order-sync · resolvido\nCorrigido à mão\./);
+  assert.equal(manual.ask, true);
+  const [expired] = closing({ moved: true }, { decision: 'expired' });
+  assert.match(expired.text, /^⌛ INC-7 · order-sync · prazo vencido\nNinguém respondeu a tempo\. Nada foi executado\.$/);
+  assert.equal(expired.ask, false);
+});
+
+test('resposta a incidente já encerrado avisa; prazo vencido de um que já fechou fica quieto', () => {
+  assert.deepEqual(closing({ moved: false }, { decision: 'rejected' }), [{ text: 'Resposta ignorada: o INC-7 já estava encerrado. Nada foi executado.', ask: false }]);
+  assert.deepEqual(closing({ moved: false }, { decision: 'expired' }), []);
+});
+
+test('o resultado também não aciona o Slack nem estoura o limite', () => {
+  const huge = '<!channel>'.repeat(1000);
+  const [{ text: result }] = closing({ status: 'Action_Failed', recovered: 0, pending: Array.from({ length: 500 }, () => ({ execution_id: '41', input_ref: null })) },
+    { failure: { workflow_name: huge }, investigation: diagnosed({ probable_cause: huge }) });
+  assert.ok(result.length <= 2900);
+  assert.doesNotMatch(result, /</);
+  assert.ok(result.endsWith(QUESTION));
+});
+
+test('cada resposta fecha o incidente do jeito certo', () => {
+  const values = (json) => evaluate(node(loadWorkflow(RESPONSE), 'Close incident').parameters.options.queryReplacement, json);
+  const close = (status, answer) => sqlTx([
+    register(), `SELECT oncall.move_incident(max(id), ARRAY['Open'], ${lit(status)}, '{}') FROM oncall.incidents`,
+    `SELECT * FROM (${bind('Close incident', { max: true }, ...values({ incident_id: 'max', status, decision: answer }).slice(1))}) c`,
+    'SELECT status, action_result FROM oncall.incidents ORDER BY id DESC LIMIT 1',
+  ])[0];
+  assert.deepEqual(close('Awaiting_Approval', 'rejected'), { status: 'Rejected', action_result: null });
+  assert.deepEqual(close('Awaiting_Approval', 'expired'), { status: 'Expired', action_result: null });
+  assert.deepEqual(close('Manual_Action', 'approved'), { status: 'Resolved', action_result: 'manual' });
+  assert.deepEqual(close('Manual_Action', 'expired'), { status: 'Expired', action_result: null });
+});
+
+// ---------------------------------------------------------------------------
+// Avaliação humana e aprendizado
+// ---------------------------------------------------------------------------
+
+/** A consulta real do nó, com os valores no lugar de $1, $2... `{ max: true }` é o incidente mais novo da transação. */
+function bind(name, ...values) {
+  const value = (v) => (v?.max ? '(SELECT max(id) FROM oncall.incidents)' : lit(v));
+  return node(loadWorkflow(RESPONSE), name).parameters.query.replace(/\$(\d)/g, (_, i) => value(values[i - 1]));
+}
+
+const feedback = (json) => runCode(RESPONSE, 'Read feedback', { input: [json], nodes: { 'Read decision': [{ incident_id: '7', protocol: 'INC-7', status: 'Awaiting_Approval', decision: 'approved' }] } });
+
+test('sim, não e silêncio são três respostas', () => {
+  assert.deepEqual(feedback({ data: { approved: true } }), [{ incident_id: '7', feedback: 'correct' }]);
+  assert.deepEqual(feedback({ data: { approved: false } }), [{ incident_id: '7', feedback: 'incorrect' }]);
+  assert.deepEqual(feedback({ text: '...', ask: true }), []);
+});
+
+test('a avaliação é gravada sem mexer no status nem nas datas', () => {
+  const setup = [register(), "SELECT oncall.move_incident(max(id), ARRAY['Open'], 'Awaiting_Approval', '{\"probable_cause\": \"API fora\"}') FROM oncall.incidents",
+    "SELECT oncall.move_incident(max(id), ARRAY['Awaiting_Approval'], 'Rejected', '{}') FROM oncall.incidents"];
+  const save = bind('Save feedback', { max: true }, 'correct');
+  const [saved] = sqlTx([...setup, save]);
+  assert.deepEqual([saved.feedback, saved.status, saved.probable_cause, saved.is_test], ['correct', 'Rejected', 'API fora', false]);
+  assert.match(saved.fingerprint, /^[0-9a-f]{32}$/);
+  assert.deepEqual(sqlTx([...setup, `SELECT * FROM (${save}) s`, 'SELECT status, feedback FROM oncall.incidents ORDER BY id DESC LIMIT 1']), [{ status: 'Rejected', feedback: 'correct' }]);
+});
+
+const LEARNED = {
+  protocol: 'INC-7', fingerprint: 'abc', workflow_name: 'order-sync', failed_node: 'Fetch orders', error_message: 'Service unavailable', failure_class: 'upstream_unavailable',
+  probable_cause: 'A API caiu.', recommendation: 'Espere e reexecute.', status: 'Resolved', action_result: 'recovered', feedback: 'correct', is_test: false,
+};
+const lesson = (over = {}) => runCode(RESPONSE, 'Build lesson', { input: [{ ...LEARNED, ...over }] });
+
+test('diagnóstico confirmado vira documento com tudo o que explica o caso', () => {
+  const [doc] = lesson();
+  assert.deepEqual([doc.doc_id, doc.kind, doc.tier, doc.fingerprint, doc.workflow], ['INC-7', 'incident', 'incident', 'abc', 'order-sync']);
+  for (const part of ['Fetch orders', 'Service unavailable', 'A API caiu.', 'Espere e reexecute.', 'recuperado']) assert.ok(doc.text.includes(part), part);
+  const huge = 'palavra '.repeat(2000);
+  assert.ok(lesson({ error_message: huge, probable_cause: huge, recommendation: huge })[0].text.length <= 1500, 'um incidente, um trecho');
+});
+
+test('diagnóstico errado e incidente de teste não ensinam nada', () => {
+  assert.deepEqual(lesson({ feedback: 'incorrect' }), []);
+  assert.deepEqual(lesson({ is_test: true }), []);
+});
+
+test('só depois de gravar o novo, o incidente anterior igual sai da base', () => {
+  const add = (doc_id, tier, fingerprint) => `INSERT INTO oncall.knowledge (text, metadata, embedding) VALUES ('x', ${lit({ doc_id, tier, fingerprint })}, array_fill(0::real, ARRAY[3072])::vector)`;
+  const left = sqlTx([
+    'DELETE FROM oncall.knowledge', add('INC-1', 'incident', 'abc'), add('INC-7', 'incident', 'abc'), add('INC-2', 'incident', 'outra'), add('RB-04', 'curated', 'abc'),
+    bind('Remove previous lesson', 'abc', 'INC-7'), "SELECT metadata->>'doc_id' AS doc_id FROM oncall.knowledge ORDER BY 1",
+  ]).map(({ doc_id }) => doc_id);
+  assert.deepEqual(left, ['INC-2', 'INC-7', 'RB-04']);
+  assert.equal(reachedWithout('Save lesson').has('Remove previous lesson'), false);
 });
 
 // ---------------------------------------------------------------------------

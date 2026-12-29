@@ -71,7 +71,7 @@ O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e 
 
 **Alternativa descartada.** Deixar como estava, porque a nota não mudaria.
 
-**Por que ficou assim.** A fonte existe para a pessoa conferir antes de aprovar. Agora a consulta sem retorno sai da lista, e o incidente diz ao agente quando não há número de execução. A segunda rodada repetiu a nota, sem nenhuma consulta desse tipo.
+**Por que ficou assim.** A fonte existe para a pessoa conferir antes de aprovar. Agora a consulta sem retorno sai da lista, e o incidente diz ao agente quando não há número de execução. A segunda rodada repetiu a nota, sem nenhuma consulta desse tipo. Uma terceira rodada, com a versão final da instrução do agente, também deu 12 de 12.
 
 ## Mensagens no Slack
 
@@ -90,3 +90,21 @@ O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e 
 **Alternativa descartada.** Desligar o plantonista durante os testes, que deixaria o caminho real sem conferência.
 
 **Por que ficou assim.** O teste abre antes um incidente igual, e a falha real entra nele como repetida. O caminho do erro até o banco é o verdadeiro, e a regra de agrupamento impede o resto.
+
+## Ação e aprendizado
+
+### O reprocessamento chama o fluxo que relatou a falha
+
+**Contexto.** `ticket-triage` avisa o plantonista, e o plantonista reprocessa o chamado em `ticket-triage`. O n8n 3.7.6 só publica um fluxo depois dos que ele chama, então a referência cruzada impedia a publicação dos dois. A importação terminava com sucesso mesmo assim.
+
+**Alternativa descartada.** Publicar em duas etapas, com um fluxo provisório. A instalação ficaria mais longa, e qualquer edição no editor travaria de novo.
+
+**Por que ficou assim.** O destino vem do próprio incidente. O ciclo some, e outro fluxo monitorado pode usar o mesmo caminho se aceitar um protocolo e devolver o status. O `npm run setup` agora confere se todos os fluxos ficaram ativos e mostra o motivo quando algum não fica.
+
+### Só entra na base o que uma pessoa confirmou
+
+**Contexto.** Um diagnóstico errado guardado como referência seria repetido com mais confiança na falha seguinte.
+
+**Alternativa descartada.** Guardar todo incidente resolvido. Resolver não prova que a causa apontada estava certa.
+
+**Por que ficou assim.** O "Sim" grava o incidente e, só depois, remove a versão anterior do mesmo erro. Se a gravação falhar, a anterior continua valendo. No teste, a falha repetida encontrou o caso aprendido a 0,163 de distância, contra 0,325 do runbook, e o diagnóstico citou os dois. Incidentes de teste nunca entram.

@@ -6,7 +6,8 @@ import { parseEnv } from 'node:util';
 import { test } from 'node:test';
 import { createEnv } from '../../scripts/env-init.mjs';
 import { cleanWorkflow } from '../../scripts/n8n-export.mjs';
-import { assertImported, loadWorkflows, renderCredentials, webhookWorkflowIds } from '../../scripts/setup.mjs';
+import { sql } from '../../scripts/lib/compose.mjs';
+import { assertImported, inactiveWorkflowIds, loadWorkflows, renderCredentials, webhookWorkflowIds } from '../../scripts/setup.mjs';
 
 const template = '[{"id":"mcpOpsToken","name":"MCP ops token","type":"httpBearerAuth","data":{"token":"${MCP_OPS_TOKEN}"}}]';
 
@@ -49,6 +50,16 @@ test('a instalação sabe de quais fluxos esperar o webhook', () => {
     flow('semGatilho', true, 'n8n-nodes-base.respondToWebhook', 'n8n-nodes-base.errorTrigger'),
   ]), ['hook', 'form', 'mcp']);
   assert.deepEqual(webhookWorkflowIds(loadWorkflows()).sort(), ['manualIncident', 'mcpOpsServer', 'mockOrdersApi', 'orderSync', 'ticketTriage']);
+});
+
+test('a instalação percebe fluxo que devia estar ativo e não está', () => {
+  const flows = [{ id: 'a', active: true }, { id: 'b', active: true }, { id: 'manual', active: false }];
+  assert.deepEqual(inactiveWorkflowIds(flows, ['a']), ['b']);
+  assert.deepEqual(inactiveWorkflowIds(flows, ['a', 'b', 'outro']), []);
+});
+
+test('todo fluxo ativo do repositório está ativo na instância', () => {
+  assert.deepEqual(inactiveWorkflowIds(loadWorkflows(), sql('SELECT id FROM workflow_entity WHERE active').map(({ id }) => id)), []);
 });
 
 test('gera segredos aleatórios, deixa as chaves externas vazias e não sobrescreve', () => {

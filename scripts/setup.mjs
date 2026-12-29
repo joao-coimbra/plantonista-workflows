@@ -69,6 +69,11 @@ export function webhookWorkflowIds(workflows) {
     .map(({ id }) => id);
 }
 
+/** Fluxos que o repositório declara ativos e a instância não ativou. */
+export function inactiveWorkflowIds(workflows, activeIds) {
+  return workflows.filter(({ id, active }) => active && !activeIds.includes(id)).map(({ id }) => id);
+}
+
 /** O n8n se declara pronto antes de ativar os fluxos. Até lá, um webhook novo responde 404. */
 async function waitForWebhooks(ids, { timeoutMs = 60_000 } = {}) {
   const deadline = Date.now() + timeoutMs;
@@ -84,7 +89,11 @@ async function waitForWebhooks(ids, { timeoutMs = 60_000 } = {}) {
 
 export async function importWorkflows(workflows) {
   if (!workflows.length) return;
-  assertImported(importInto('import:workflow', workflows, '--activeState=fromJson'), workflows.length, 'workflow');
+  const output = importInto('import:workflow', workflows, '--activeState=fromJson');
+  assertImported(output, workflows.length, 'workflow');
+  // A importação termina bem mesmo quando o n8n se recusa a publicar um fluxo.
+  const inactive = inactiveWorkflowIds(workflows, sql('SELECT id FROM workflow_entity WHERE active').map(({ id }) => id));
+  if (inactive.length) throw new Error(`Fluxos não ativados: ${inactive.join(', ')}.\n${output}`);
   compose(['restart', 'n8n', 'n8n-worker']);
   await waitForN8n();
   await waitForWebhooks(webhookWorkflowIds(workflows));
