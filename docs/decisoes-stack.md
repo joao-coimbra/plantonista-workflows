@@ -43,3 +43,32 @@ Cinco partes do desenho dependiam de comportamento do n8n que a documentação n
 **Alternativa descartada.** Uma pausa fixa no fim do `npm run setup`, que seria longa demais em uma máquina rápida e curta demais em uma lenta.
 
 **Por que ficou assim.** O comando só termina quando todos os fluxos com webhook, formulário ou servidor MCP aparecem registrados no banco do n8n. Nos dois testes seguintes, um fluxo novo respondeu 200 logo após a importação.
+
+## Avaliação do agente
+
+`evaluation-run` roda 6 casos de calibração e 12 de teste pelo mesmo fluxo de investigação usado nos incidentes. A comparação é por regra, sem IA julgando IA.
+
+| Medida | Resultado | Meta |
+|---|---|---|
+| Documento certo entre os trechos encontrados | 9 de 9 | 90% |
+| Classe da falha certa | 9 de 9 | 80% |
+| Só fontes consultadas de verdade | 12 de 12 | Sem meta |
+| Resultado esperado, incluindo recusar quando não há resposta | 12 de 12 | Sem meta |
+
+O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e a base foram escritos para o mesmo projeto. Ele mostra que o mecanismo funciona, não a taxa de acerto em produção. Essa medida vem da avaliação humana de cada incidente.
+
+### Limite de proximidade em 0,441
+
+**Contexto.** A busca vetorial sempre devolve os documentos mais próximos, mesmo quando nenhum serve. O limite separa "achei" de "não tenho resposta".
+
+**Alternativa descartada.** Um valor escolhido à mão. O provisório, 0,35, recusava até um erro 503 com mensagem curta, que ficou a 0,379 do runbook certo.
+
+**Por que ficou assim.** Na calibração, os casos com resposta chegaram a 0,441, e o mais próximo sem resposta ficou em 0,439. As faixas se encostam, então nenhum limite separa tudo sozinho. A regra escolhida aceita a pior busca com resposta e deixa o resto para a segunda conferência. O teste T10 mostra isso: o documento passou no limite, o agente respondeu com confiança 0,3, e o resultado foi evidência insuficiente.
+
+### Ferramenta que não trouxe dado não é fonte
+
+**Contexto.** Na primeira rodada, a nota já era 12 de 12, mas em três casos sem número de execução o agente consultou uma execução com o protocolo do caso. A ferramenta respondeu `unavailable`, e mesmo assim apareceu entre as fontes.
+
+**Alternativa descartada.** Deixar como estava, porque a nota não mudaria.
+
+**Por que ficou assim.** A fonte existe para a pessoa conferir antes de aprovar. Agora a consulta sem retorno sai da lista, e o incidente diz ao agente quando não há número de execução. A segunda rodada repetiu a nota, sem nenhuma consulta desse tipo.

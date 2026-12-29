@@ -26,9 +26,9 @@ CREATE TABLE IF NOT EXISTS oncall.settings (
   value numeric NOT NULL
 );
 
--- Não sobrescreve: distance_limit é recalculado pela avaliação.
+-- Não sobrescreve. 0.441 é o resultado da calibração, e evaluation-run recalcula o valor.
 INSERT INTO oncall.settings (key, value) VALUES
-  ('distance_limit', 0.35),
+  ('distance_limit', 0.441),
   ('open_minutes', 15),
   ('approval_minutes', 30),
   ('manual_minutes', 1440),
@@ -390,10 +390,48 @@ LEFT JOIN public.execution_entity e
 GROUP BY w.id, w.name;
 
 -- ---------------------------------------------------------------------------
+-- Avaliação do agente. Uma linha por caso, e um run_id por rodada.
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS oncall.eval_results (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  run_id text NOT NULL,
+  case_id text NOT NULL,
+  eval_set text NOT NULL CHECK (eval_set IN ('calibration', 'test')),
+  expected_outcome text NOT NULL,
+  expected_doc text,
+  expected_class text,
+  outcome text NOT NULL CHECK (outcome IN ('search_only', 'diagnosed', 'insufficient_evidence', 'error')),
+  reason text,
+  failure_class text,
+  best_distance float8,
+  retrieved jsonb NOT NULL DEFAULT '[]',
+  evidence jsonb NOT NULL DEFAULT '[]',
+  doc_hit boolean,
+  class_hit boolean,
+  valid_sources boolean,
+  outcome_hit boolean,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (run_id, case_id)
+);
+
+-- Documento e classe só valem para os casos que têm resposta na base (T01 a T09).
+CREATE OR REPLACE VIEW oncall.v_eval_latest AS
+SELECT
+  count(*)::int AS cases,
+  round(avg(doc_hit::int) FILTER (WHERE expected_outcome = 'diagnosed'), 2)::float8 AS doc_hit_rate,
+  round(avg(class_hit::int) FILTER (WHERE expected_outcome = 'diagnosed'), 2)::float8 AS class_hit_rate,
+  round(avg(valid_sources::int), 2)::float8 AS valid_sources_rate,
+  round(avg(outcome_hit::int), 2)::float8 AS outcome_hit_rate
+FROM oncall.eval_results
+WHERE eval_set = 'test'
+  AND run_id = (SELECT run_id FROM oncall.eval_results WHERE eval_set = 'test' ORDER BY created_at DESC, id DESC LIMIT 1);
+
+-- ---------------------------------------------------------------------------
 -- Permissões. oncall_reader só recebe views, uma a uma.
 -- ---------------------------------------------------------------------------
 
 GRANT USAGE ON SCHEMA oncall, demo, triage TO oncall_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA oncall, demo, triage TO oncall_app;
 GRANT USAGE ON SCHEMA oncall TO oncall_reader;
-GRANT SELECT ON oncall.v_recent_failures, oncall.v_workflow_health TO oncall_reader;
+GRANT SELECT ON oncall.v_recent_failures, oncall.v_workflow_health, oncall.v_eval_latest TO oncall_reader;

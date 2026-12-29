@@ -24,7 +24,7 @@ const DIAGNOSIS = {
   prerequisite: null, suggested_action: 'retry_execution', evidence: ['RB-04', 'tool:get_execution_error'], confidence: 0.86,
 };
 const validate = ({ diagnosis = {}, tools = ['ops_get_execution_error'], curated = [chunk('RB-04', 0.2), chunk('RB-02', 0.4)] } = {}) => runCode('incident-investigation', 'Validate diagnosis', {
-  input: [{ output: { ...DIAGNOSIS, ...diagnosis }, intermediateSteps: tools.map((tool) => ({ action: { tool } })) }],
+  input: [{ output: { ...DIAGNOSIS, ...diagnosis }, intermediateSteps: tools.map((tool) => (typeof tool === 'string' ? { action: { tool }, observation: '[{"status":"error"}]' } : tool)) }],
   nodes: { 'Check distance': [check({ curated })] },
 })[0];
 
@@ -111,6 +111,23 @@ test('nome da ferramenta com o prefixo da conexão é a mesma fonte', () => {
   assert.equal(result.outcome, 'diagnosed');
   assert.deepEqual(result.diagnosis.evidence, ['RB-04', 'tool:get_execution_error']);
   assert.deepEqual(result.tools_called, ['get_execution_error']);
+});
+
+test('ferramenta que não trouxe dado foi chamada, mas não vira fonte', () => {
+  // Formato real do nó MCP: o texto da ferramenta vem escapado dentro de outro JSON.
+  const empty = (error) => ({ action: { tool: 'ops_get_execution_error' }, observation: JSON.stringify([{ response: [{ type: 'text', text: JSON.stringify([{ execution_id: 'T06', error }], null, 2) }] }]) });
+  for (const error of ['unavailable', 'not_found']) {
+    const result = validate({ tools: [empty(error)] });
+    assert.deepEqual([result.outcome, result.diagnosis.evidence, result.tools_called], ['diagnosed', ['RB-04'], ['get_execution_error']]);
+    assert.equal(validate({ tools: [empty(error)], diagnosis: { evidence: ['tool:get_execution_error'] } }).reason, 'no_primary_source');
+  }
+  const retried = validate({ tools: [empty('unavailable'), 'ops_get_execution_error'] });
+  assert.deepEqual(retried.diagnosis.evidence, ['RB-04', 'tool:get_execution_error']);
+});
+
+test('sem número de execução, o agente é avisado', () => {
+  for (const execution_id of ['', null]) assert.match(check({ request: { execution_id } }).agent_input, /número da execução: não informado/);
+  assert.match(check().agent_input, /número da execução: 41/);
 });
 
 test('prompt e contrato do agente são os arquivos de configs/', () => {
