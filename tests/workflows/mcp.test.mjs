@@ -38,6 +38,17 @@ test('falha tratada: aponta o nó da IA e traz o motivo real, que só o subnó t
   assert.equal(result.error_message, 'Bad request - please check your parameters | Gemini demo model: [400 Bad Request] API key not valid. Please pass a valid API key.');
 });
 
+test('resposta cortada: mostra o motivo da parada do modelo e ignora a dica do parser', () => {
+  const model = (finishReason) => [{ data: { ai_languageModel: [[{ json: { response: { generations: [[{ text: '{', generationInfo: { finishReason } }]] } } }]] } }];
+  const run = (finishReason) => summarize({ status: 'waiting', ...times, data: { resultData: { lastNodeExecuted: 'Show failure', runData: {
+    'Gemini demo model': model(finishReason),
+    'Ticket schema': [{ error: { message: "Model output doesn't fit required format", description: "To continue the execution when this happens, change the 'On Error' parameter" }, data: { ai_outputParser: [[{ json: {} }]] } }],
+    'Classify ticket': [{ data: { main: [[], [{ json: { error: "Model output doesn't fit required format" } }]] } }],
+  } } } }).error_message;
+  assert.equal(run('MAX_TOKENS'), "Model output doesn't fit required format | Gemini demo model: finishReason MAX_TOKENS");
+  assert.equal(run('STOP'), "Model output doesn't fit required format");
+});
+
 test('a mensagem sai mascarada e com até 500 caracteres', () => {
   const { error_message } = summarize(handled(`Bearer segredo-123 de ana@exemplo.com ${'x'.repeat(900)}`));
   assert.equal(error_message.length, 500);
