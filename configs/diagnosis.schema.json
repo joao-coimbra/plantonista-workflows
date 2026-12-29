@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["failure_class", "severity", "probable_cause", "recommendation", "prerequisite", "suggested_action", "evidence", "confidence"],
+  "properties": {
+    "failure_class": {
+      "type": "string",
+      "enum": ["model_quota", "model_output", "credential", "upstream_unavailable", "invalid_input", "configuration", "unknown"],
+      "description": "Classe indicada no documento usado como fonte principal"
+    },
+    "severity": { "type": "string", "enum": ["high", "medium", "low"] },
+    "probable_cause": { "type": "string", "description": "O que causou a falha, em português, em até 3 frases" },
+    "recommendation": { "type": "string", "description": "O que a pessoa deve fazer, em português, em até 3 frases" },
+    "prerequisite": {
+      "type": "string",
+      "description": "O que precisa ser corrigido antes de repetir. Texto vazio quando repetir já resolve"
+    },
+    "suggested_action": { "type": "string", "enum": ["retry_execution", "reprocess_input", "none"] },
+    "evidence": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Fontes usadas: o doc_id do documento, como RB-04, ou tool:<nome da ferramenta>"
+    },
+    "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+  }
+}
