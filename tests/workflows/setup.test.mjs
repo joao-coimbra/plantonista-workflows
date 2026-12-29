@@ -48,7 +48,7 @@ test('a instalação sabe de quais fluxos esperar o webhook', () => {
     flow('desligado', false, 'n8n-nodes-base.webhook'),
     flow('semGatilho', true, 'n8n-nodes-base.respondToWebhook', 'n8n-nodes-base.errorTrigger'),
   ]), ['hook', 'form', 'mcp']);
-  assert.deepEqual(webhookWorkflowIds(loadWorkflows()).sort(), ['mcpOpsServer', 'mockOrdersApi', 'orderSync', 'ticketTriage']);
+  assert.deepEqual(webhookWorkflowIds(loadWorkflows()).sort(), ['manualIncident', 'mcpOpsServer', 'mockOrdersApi', 'orderSync', 'ticketTriage']);
 });
 
 test('gera segredos aleatórios, deixa as chaves externas vazias e não sobrescreve', () => {

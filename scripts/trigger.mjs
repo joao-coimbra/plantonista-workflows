@@ -8,7 +8,8 @@ export async function trigger(name) {
   if (!Object.hasOwn(TARGETS, name)) throw new Error(`Uso: npm run trigger -- ${Object.keys(TARGETS).join('|')}`);
   const [path, body] = TARGETS[name];
   const response = await fetch(`http://localhost:5678/webhook/${path}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+    // Uma conexão por disparo: a anterior pode ter sido fechada pelo n8n nesse meio-tempo.
+    method: 'POST', headers: { 'content-type': 'application/json', connection: 'close' }, body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error(`O n8n respondeu ${response.status}: ${await response.text()}`);
 }

@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { setFault } from '../../scripts/fault.mjs';
 import { sql } from '../../scripts/lib/compose.mjs';
 import { trigger } from '../../scripts/trigger.mjs';
+import { expectOrdersFailure } from '../lib/quiet.mjs';
 import { connect, post } from '../lib/mcp.mjs';
 import { runCode } from '../lib/workflows.mjs';
 
@@ -71,10 +72,12 @@ before(async () => {
   setFault('orders_api_down', true);
   const last = () => Number(sql(`SELECT coalesce(max(id), 0) AS id FROM execution_entity WHERE "workflowId" = 'orderSync' AND status = 'error'`)[0].id);
   const previous = last();
+  const incident = expectOrdersFailure();
   await trigger('order-sync');
   for (let i = 0; i < 40 && last() === previous; i++) await sleep(500);
   failedExecution = last();
   assert.ok(failedExecution > previous, 'o order-sync não falhou');
+  await incident.arrived().finally(incident.remove);
   client = await connect();
 });
 after(() => setFault('orders_api_down', false));

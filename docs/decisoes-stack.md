@@ -72,3 +72,21 @@ O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e 
 **Alternativa descartada.** Deixar como estava, porque a nota não mudaria.
 
 **Por que ficou assim.** A fonte existe para a pessoa conferir antes de aprovar. Agora a consulta sem retorno sai da lista, e o incidente diz ao agente quando não há número de execução. A segunda rodada repetiu a nota, sem nenhuma consulta desse tipo.
+
+## Mensagens no Slack
+
+### O `&` vai escapado duas vezes no pedido de aprovação
+
+**Contexto.** O texto do erro vem de fora e pode conter `<!channel>`, que notificaria o canal inteiro. O escape recomendado pelo Slack troca `<` por `&lt;`. No n8n 3.7.6, a operação "enviar e esperar" passa o texto por uma função chamada `escapeHtml` que faz o contrário: ela desfaz o escape.
+
+**Alternativa descartada.** Escapar uma vez, como nas mensagens comuns. O tratamento pareceria correto no fluxo e seria anulado na saída.
+
+**Por que ficou assim.** Os nós de aprovação escapam o `&` mais uma vez, e o n8n desfaz só essa camada. Um teste reproduz esse comportamento, e o envio real de um link de exemplo confirmou que ele chega como texto puro.
+
+### Os testes não gastam cota nem postam no canal
+
+**Contexto.** Os testes derrubam a API de pedidos de verdade, e cada queda agora abriria um incidente, com chamada à IA e mensagem no Slack.
+
+**Alternativa descartada.** Desligar o plantonista durante os testes, que deixaria o caminho real sem conferência.
+
+**Por que ficou assim.** O teste abre antes um incidente igual, e a falha real entra nele como repetida. O caminho do erro até o banco é o verdadeiro, e a regra de agrupamento impede o resto.

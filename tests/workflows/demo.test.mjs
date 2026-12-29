@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { setFault } from '../../scripts/fault.mjs';
 import { sql } from '../../scripts/lib/compose.mjs';
 import { trigger } from '../../scripts/trigger.mjs';
+import { expectOrdersFailure } from '../lib/quiet.mjs';
 
 /** Dispara order-sync e espera a execução terminar. */
 async function syncOrders() {
@@ -31,9 +32,16 @@ test('sem falha, os 5 pedidos são gravados uma única vez', async () => {
   assert.equal(orders(), 5);
 });
 
-test('com a API fora, a execução aparece como erro no n8n', async () => {
+test('com a API fora, a execução aparece como erro no n8n e chega ao plantonista', async () => {
   setFault('orders_api_down', true);
-  assert.equal((await syncOrders()).status, 'error');
+  const incident = expectOrdersFailure();
+  try {
+    const { id, status } = await syncOrders();
+    assert.equal(status, 'error');
+    assert.deepEqual(await incident.arrived(), { step: 'joined', execution_id: String(id) });
+  } finally {
+    incident.remove();
+  }
 });
 
 test('falha desconhecida é recusada', () => {

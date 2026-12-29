@@ -63,15 +63,455 @@
       }
     },
     {
-      "id": "failure-received",
-      "name": "Failure received",
-      "type": "n8n-nodes-base.noOp",
-      "typeVersion": 1,
+      "id": "normalize-failure",
+      "name": "Normalize failure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         220,
         0
       ],
-      "parameters": {}
+      "parameters": {
+        "jsCode": "function maskSensitive(text) {\n  return String(text ?? '')\n    .replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, '[email]')\n    .replace(/\\bBearer\\s+[\\w.~+/=-]+/gi, 'Bearer [token]')\n    .replace(/\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+/g, '[token]')\n    .replace(/\\b(?:AIza|AQ\\.)[\\w-]{20,}/g, '[api_key]')\n    .replace(/\\bxox[a-z]-[\\w-]{8,}/g, '[slack_token]')\n    .replace(/\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b/g, '[cpf]')\n    .replace(/(?:\\(\\d{2}\\)\\s?|\\b\\d{2}\\s)9?\\d{4}-?\\d{4}\\b/g, '[phone]');\n}\n\n// As duas entradas, execução quebrada e erro tratado, saem daqui com o mesmo formato.\nconst input = $input.first().json;\nconst { execution, trigger, workflow = {} } = input;\nconst error = execution?.error ?? trigger?.error;\n\nconst asText = (value) => (value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? ''));\nconst describe = (value) => maskSensitive(asText(value).trim() || 'Erro sem mensagem').slice(0, 4000);\n\nif (input.source === 'handled') {\n  const { source, workflow_id, workflow_name, execution_id = null, failed_node = null, input_ref = null, is_test } = input;\n  return [{ json: { source, workflow_id, workflow_name, execution_id, failed_node, error_message: describe(input.error_message), input_ref, retry_of: null, is_test: is_test === true } }];\n}\n\nreturn [{ json: {\n  source: 'crash',\n  workflow_id: workflow.id ?? input.workflow_id,\n  workflow_name: workflow.name ?? input.workflow_name,\n  execution_id: execution?.id ?? input.execution_id ?? null,\n  failed_node: execution?.lastNodeExecuted ?? error?.node?.name ?? input.failed_node ?? null,\n  error_message: describe(error?.message ?? input.error_message),\n  input_ref: null,\n  retry_of: execution?.retryOf ?? null,\n  is_test: input.is_test === true,\n} }];"
+      }
+    },
+    {
+      "id": "register-failure",
+      "name": "Register failure",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r.*\nFROM (SELECT $1::jsonb AS f) input,\n  oncall.register_failure(\n    f->>'source', f->>'workflow_id', f->>'workflow_name', f->>'execution_id', f->>'failed_node',\n    f->>'error_message', f->>'input_ref', f->>'retry_of', $2, (f->>'is_test')::boolean) r",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json), $execution.id] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      }
+    },
+    {
+      "id": "new-incident",
+      "name": "New incident?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "new-incident",
+              "leftValue": "={{ $json.decision }}",
+              "rightValue": "opened",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "notes": "Repetida, silenciada ou aviso da própria reexecução: já está registrada, e o fluxo termina."
+    },
+    {
+      "id": "investigate",
+      "name": "Investigate",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "incidentInvestigation",
+          "mode": "list",
+          "cachedResultName": "incident-investigation"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "protocol": "={{ $json.protocol }}",
+            "source": "={{ $('Normalize failure').first().json.source }}",
+            "workflow_name": "={{ $('Normalize failure').first().json.workflow_name }}",
+            "execution_id": "={{ $('Normalize failure').first().json.execution_id }}",
+            "failed_node": "={{ $('Normalize failure').first().json.failed_node }}",
+            "error_message": "={{ $('Normalize failure').first().json.error_message }}",
+            "input_ref": "={{ $('Normalize failure').first().json.input_ref }}",
+            "mode": "live"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "protocol",
+              "displayName": "protocol",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "execution_id",
+              "displayName": "execution_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "failed_node",
+              "displayName": "failed_node",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "input_ref",
+              "displayName": "input_ref",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "mode",
+              "displayName": "mode",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "decide-route",
+      "name": "Decide route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "function maskSensitive(text) {\n  return String(text ?? '')\n    .replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, '[email]')\n    .replace(/\\bBearer\\s+[\\w.~+/=-]+/gi, 'Bearer [token]')\n    .replace(/\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+/g, '[token]')\n    .replace(/\\b(?:AIza|AQ\\.)[\\w-]{20,}/g, '[api_key]')\n    .replace(/\\bxox[a-z]-[\\w-]{8,}/g, '[slack_token]')\n    .replace(/\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b/g, '[cpf]')\n    .replace(/(?:\\(\\d{2}\\)\\s?|\\b\\d{2}\\s)9?\\d{4}-?\\d{4}\\b/g, '[phone]');\n}\n\n// Quem decide o que pode ser feito é esta regra. A IA só sugere.\nconst failure = $('Normalize failure').first().json;\nconst { incident_id, protocol } = $('Register failure').first().json;\nconst { outcome, reason, diagnosis, retrieved, tools_called, error } = $input.first().json;\n\nconst trail = { retrieved, tools_called };\nconst allowed = {\n  retry_execution: failure.source === 'crash' && Boolean(failure.execution_id),\n  reprocess_input: failure.source === 'handled' && Boolean(failure.input_ref),\n};\n\nlet status;\nlet detail;\nif (!outcome) {\n  status = 'Investigation_Error';\n  detail = { error_detail: maskSensitive(error?.message ?? error ?? 'falha sem mensagem').slice(0, 1000) };\n} else if (outcome !== 'diagnosed') {\n  status = 'Insufficient_Evidence';\n  detail = { reason, ...trail };\n} else {\n  status = allowed[diagnosis.suggested_action] ? 'Awaiting_Approval' : 'Manual_Action';\n  detail = { ...diagnosis, ...trail };\n}\n\nreturn [{ json: { incident_id, protocol, status, detail } }];"
+      }
+    },
+    {
+      "id": "update-incident",
+      "name": "Update incident",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        1320,
+        -100
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH change AS MATERIALIZED (\n  SELECT oncall.move_incident($1::bigint, ARRAY['Open'], $2, $3::jsonb) AS moved\n)\nSELECT moved,\n  (SELECT count(*)::int FROM oncall.occurrences WHERE incident_id = $1::bigint) AS occurrence_count,\n  (SELECT coalesce(jsonb_agg(execution_id ORDER BY id) FILTER (WHERE execution_id IS NOT NULL), '[]') FROM oncall.occurrences WHERE incident_id = $1::bigint) AS execution_ids,\n  (SELECT coalesce(jsonb_agg(input_ref ORDER BY id) FILTER (WHERE input_ref IS NOT NULL), '[]') FROM oncall.occurrences WHERE incident_id = $1::bigint) AS input_refs\nFROM change",
+        "options": {
+          "queryReplacement": "={{ [$json.incident_id, $json.status, JSON.stringify($json.detail)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      }
+    },
+    {
+      "id": "build-message",
+      "name": "Build message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        -100
+      ],
+      "parameters": {
+        "jsCode": "const { moved, occurrence_count, execution_ids, input_refs } = $input.first().json;\nconst { protocol, status, detail } = $('Decide route').first().json;\nconst failure = $('Normalize failure').first().json;\n\n// O incidente venceu durante a investigação e uma falha mais nova abriu outro. Só o novo avisa.\nif (!moved) return [];\n\n// O Slack recusa bloco com mais de 3.000 caracteres. O corte é por campo, para o fim da mensagem nunca sumir.\nconst clip = (text, max) => {\n  const safe = String(text ?? '').trim().replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n  return safe.length <= max ? safe : safe.slice(0, max - 1).replace(/&[a-z]*$/, '') + '…';\n};\nconst list = (values) => {\n  const shown = values.slice(0, 10).map((value) => clip(value, 20));\n  if (values.length > shown.length) return shown.join(', ') + ' e mais ' + (values.length - shown.length);\n  return shown.length > 1 ? shown.slice(0, -1).join(', ') + ' e ' + shown.at(-1) : shown[0];\n};\nconst plural = (values, one, many) => (values.length === 1 ? one : many) + ' ' + list(values);\n\nconst header = (icon, label) => [\n  [icon + ' ' + protocol, clip(failure.workflow_name, 80), label].join(' · '),\n  'Nó: ' + (clip(failure.failed_node, 80) || 'não informado') + ' · ' + occurrence_count + (occurrence_count === 1 ? ' ocorrência' : ' ocorrências'),\n].join('\\n');\nconst received = 'Erro recebido\\n' + clip(failure.error_message, 1500);\n\nlet blocks;\nif (status === 'Investigation_Error') {\n  blocks = [header('⚠️', 'investigação falhou'), received,\n    'Não houve diagnóstico, porque a investigação parou com este erro: ' + clip(detail.error_detail, 500) + '\\nUma pessoa precisa investigar.'];\n} else if (status === 'Insufficient_Evidence') {\n  blocks = [header('⚪', 'sem diagnóstico'), received,\n    'A base de conhecimento não explica esta falha, então não há causa nem ação sugerida.\\nUma pessoa precisa investigar e, depois, escrever um runbook.'];\n} else {\n  const approval = status === 'Awaiting_Approval';\n  const [icon, severity] = { high: ['🔴', 'alta'], medium: ['🟡', 'média'], low: ['🔵', 'baixa'] }[detail.severity];\n  const action = !approval ? 'corrigir à mão'\n    : detail.suggested_action === 'retry_execution' ? 'reexecutar ' + plural(execution_ids, 'a execução', 'as execuções')\n    : 'reprocessar ' + plural(input_refs, 'o chamado', 'os chamados');\n  blocks = [\n    header(icon, severity),\n    'Causa provável\\n' + clip(detail.probable_cause, 700),\n    'Recomendação\\n' + clip(detail.recommendation, 700),\n    ...(detail.prerequisite ? [(approval ? '⚠️ Antes de aprovar: ' : '⚠️ Antes de marcar como corrigido: ') + clip(detail.prerequisite, 400)] : []),\n    [\n      'Fontes: ' + clip(detail.evidence.join(', '), 200) + ' · Confiança ' + detail.confidence.toFixed(2).replace('.', ','),\n      'Ação proposta: ' + action,\n      approval ? 'Vale para todas as ocorrências desta falha até a aprovação.' : 'O botão encerra o incidente, com todas as ocorrências desta falha.',\n    ].join('\\n'),\n  ];\n}\n\nreturn [{ json: { protocol, status, text: blocks.join('\\n\\n') } }];"
+      }
+    },
+    {
+      "id": "which-message",
+      "name": "Which message?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1760,
+        -100
+      ],
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-Awaiting_Approval",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "Awaiting_Approval",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Awaiting_Approval"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "route-Manual_Action",
+                    "leftValue": "={{ $json.status }}",
+                    "rightValue": "Manual_Action",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Manual_Action"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Sem diagnóstico"
+        }
+      }
+    },
+    {
+      "id": "ask-approval",
+      "name": "Ask approval",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1980,
+        -260
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#plantao-workflows"
+        },
+        "message": "={{ $json.text.replaceAll('&', '&amp;') }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Aprovar",
+            "disapproveLabel": "Rejeitar"
+          }
+        },
+        "options": {
+          "appendAttribution": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 30,
+              "resumeUnit": "minutes"
+            }
+          }
+        }
+      },
+      "webhookId": "incident-response-ask-approval",
+      "notes": "O n8n desfaz um escape neste tipo de mensagem. Por isso o & vai escapado de novo.",
+      "credentials": {
+        "slackApi": {
+          "id": "slackAccount",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "id": "ask-manual-fix",
+      "name": "Ask manual fix",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1980,
+        -100
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#plantao-workflows"
+        },
+        "message": "={{ $json.text.replaceAll('&', '&amp;') }}",
+        "responseType": "approval",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "single",
+            "approveLabel": "Já corrigi"
+          }
+        },
+        "options": {
+          "appendAttribution": false,
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": 24,
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "webhookId": "incident-response-ask-manual-fix",
+      "notes": "O n8n desfaz um escape neste tipo de mensagem. Por isso o & vai escapado de novo.",
+      "credentials": {
+        "slackApi": {
+          "id": "slackAccount",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "id": "notify-without-diagnosis",
+      "name": "Notify without diagnosis",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        1980,
+        60
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#plantao-workflows"
+        },
+        "messageType": "text",
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "webhookId": "incident-response-notify-without-diagnosis",
+      "credentials": {
+        "slackApi": {
+          "id": "slackAccount",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "id": "read-decision",
+      "name": "Read decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        -180
+      ],
+      "parameters": {
+        "jsCode": "// Sem resposta no prazo, o nó do Slack devolve a própria entrada, sem o campo data.\nconst { data } = $input.first().json;\nconst { incident_id, protocol, status } = $('Decide route').first().json;\nconst decision = !data ? 'expired' : data.approved === true ? 'approved' : 'rejected';\n\nreturn [{ json: { incident_id, protocol, status, decision } }];"
+      }
     }
   ],
   "connections": {
@@ -79,7 +519,7 @@
       "main": [
         [
           {
-            "node": "Failure received",
+            "node": "Normalize failure",
             "type": "main",
             "index": 0
           }
@@ -90,7 +530,138 @@
       "main": [
         [
           {
-            "node": "Failure received",
+            "node": "Normalize failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize failure": {
+      "main": [
+        [
+          {
+            "node": "Register failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Register failure": {
+      "main": [
+        [
+          {
+            "node": "New incident?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New incident?": {
+      "main": [
+        [
+          {
+            "node": "Investigate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Investigate": {
+      "main": [
+        [
+          {
+            "node": "Decide route",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Decide route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide route": {
+      "main": [
+        [
+          {
+            "node": "Update incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update incident": {
+      "main": [
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build message": {
+      "main": [
+        [
+          {
+            "node": "Which message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which message?": {
+      "main": [
+        [
+          {
+            "node": "Ask approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask manual fix",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify without diagnosis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask approval": {
+      "main": [
+        [
+          {
+            "node": "Read decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask manual fix": {
+      "main": [
+        [
+          {
+            "node": "Read decision",
             "type": "main",
             "index": 0
           }
