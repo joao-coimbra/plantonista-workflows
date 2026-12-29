@@ -51,9 +51,11 @@ Cinco partes do desenho dependiam de comportamento do n8n que a documentação n
 | Medida | Resultado | Meta |
 |---|---|---|
 | Documento certo entre os trechos encontrados | 9 de 9 | 90% |
-| Classe da falha certa | 9 de 9 | 80% |
+| Classe da falha certa | 8 de 9 (89%) | 80% |
 | Só fontes consultadas de verdade | 12 de 12 | Sem meta |
-| Resultado esperado, incluindo recusar quando não há resposta | 12 de 12 | Sem meta |
+| Resultado esperado, incluindo recusar quando não há resposta | 11 de 12 (92%) | Sem meta |
+
+Estes números são da rodada feita com a versão final da instrução do agente. As três rodadas anteriores, com versões anteriores, deram 12 de 12. O caso que faltou, T03, teve o diagnóstico certo com confiança 0,5, abaixo do corte de 0,6, e virou recusa. Repetido 6 vezes, passou nas 6, com confiança entre 0,6 e 0,85. A confiança que o modelo declara oscila, e o corte transforma essa oscilação em recusa, que é o lado seguro do erro.
 
 O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e a base foram escritos para o mesmo projeto. Ele mostra que o mecanismo funciona, não a taxa de acerto em produção. Essa medida vem da avaliação humana de cada incidente.
 
@@ -71,7 +73,15 @@ O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e 
 
 **Alternativa descartada.** Deixar como estava, porque a nota não mudaria.
 
-**Por que ficou assim.** A fonte existe para a pessoa conferir antes de aprovar. Agora a consulta sem retorno sai da lista, e o incidente diz ao agente quando não há número de execução. A segunda rodada repetiu a nota, sem nenhuma consulta desse tipo. Uma terceira rodada, com a versão final da instrução do agente, também deu 12 de 12.
+**Por que ficou assim.** A fonte existe para a pessoa conferir antes de aprovar. Agora a consulta sem retorno sai da lista, e o incidente diz ao agente quando não há número de execução. A segunda rodada repetiu a nota, sem nenhuma consulta desse tipo.
+
+### O protocolo do próprio incidente não é fonte
+
+**Contexto.** Para o agente citar casos anteriores já confirmados, a instrução passou a falar dos documentos `INC-`. Em um teste com falha real, ele citou o número do incidente que estava investigando, e a conferência de fontes recusou um diagnóstico certo.
+
+**Alternativa descartada.** Só reescrever a instrução. Ela reduz o erro, mas não garante.
+
+**Por que ficou assim.** A instrução proíbe a citação, e a conferência retira o próprio protocolo da lista antes de avaliar as fontes. A avaliação não tinha visto o problema porque usava números `T01`, e agora usa o formato dos incidentes reais.
 
 ## Mensagens no Slack
 

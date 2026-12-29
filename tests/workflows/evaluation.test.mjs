@@ -125,3 +125,9 @@ test('v_eval_latest resume só os testes da última rodada', () => {
   ]);
   assert.deepEqual(rows, [{ cases: 4, doc_hit_rate: 1, class_hit_rate: 0.5, valid_sources_rate: 1, outcome_hit_rate: 0.75 }]);
 });
+
+test('a avaliação usa protocolo no formato dos incidentes reais', () => {
+  for (const name of ['Search only', 'Investigate case']) {
+    assert.equal(node(loadWorkflow('evaluation-run'), name).parameters.workflowInputs.value.protocol, '=INC-{{ $json.case_id }}', name);
+  }
+});

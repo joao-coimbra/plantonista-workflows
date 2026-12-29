@@ -46,7 +46,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "protocol": "={{ $json.case_id }}",
+            "protocol": "=INC-{{ $json.case_id }}",
             "source": "crash",
             "workflow_name": "={{ $json.workflow_name }}",
             "execution_id": "",
@@ -253,7 +253,7 @@
         "workflowInputs": {
           "mappingMode": "defineBelow",
           "value": {
-            "protocol": "={{ $json.case_id }}",
+            "protocol": "=INC-{{ $json.case_id }}",
             "source": "crash",
             "workflow_name": "={{ $json.workflow_name }}",
             "execution_id": "",

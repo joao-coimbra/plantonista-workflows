@@ -25,7 +25,7 @@ const DIAGNOSIS = {
 };
 const validate = ({ diagnosis = {}, tools = ['ops_get_execution_error'], curated = [chunk('RB-04', 0.2), chunk('RB-02', 0.4)] } = {}) => runCode('incident-investigation', 'Validate diagnosis', {
   input: [{ output: { ...DIAGNOSIS, ...diagnosis }, intermediateSteps: tools.map((tool) => (typeof tool === 'string' ? { action: { tool }, observation: '[{"status":"error"}]' } : tool)) }],
-  nodes: { 'Check distance': [check({ curated })] },
+  nodes: { 'Investigation requested': [REQUEST], 'Check distance': [check({ curated })] },
 })[0];
 
 test('primeira regra: sem trecho dentro do limite, o agente não é chamado', () => {
@@ -123,6 +123,13 @@ test('ferramenta que não trouxe dado foi chamada, mas não vira fonte', () => {
   }
   const retried = validate({ tools: [empty('unavailable'), 'ops_get_execution_error'] });
   assert.deepEqual(retried.diagnosis.evidence, ['RB-04', 'tool:get_execution_error']);
+});
+
+test('o próprio incidente não é fonte: sai da lista e não sustenta nada', () => {
+  const result = validate({ diagnosis: { evidence: ['RB-04', 'INC-7'] } });
+  assert.deepEqual([result.outcome, result.diagnosis.evidence], ['diagnosed', ['RB-04']]);
+  assert.equal(validate({ diagnosis: { evidence: ['INC-7'] } }).reason, 'no_primary_source');
+  assert.equal(validate({ diagnosis: { evidence: ['RB-04', 'INC-6'] } }).reason, 'invented_source');
 });
 
 test('sem número de execução, o agente é avisado', () => {

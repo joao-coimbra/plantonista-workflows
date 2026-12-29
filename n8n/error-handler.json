@@ -1,0 +1,154 @@
+{
+  "id": "errorHandler",
+  "name": "error-handler",
+  "active": true,
+  "nodes": [
+    {
+      "id": "workflow-failed",
+      "name": "Workflow failed",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "read-error",
+      "name": "Read error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "function maskSensitive(text) {\n  return String(text ?? '')\n    .replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, '[email]')\n    .replace(/\\bBearer\\s+[\\w.~+/=-]+/gi, 'Bearer [token]')\n    .replace(/\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+/g, '[token]')\n    .replace(/\\b(?:AIza|AQ\\.)[\\w-]{20,}/g, '[api_key]')\n    .replace(/\\bxox[a-z]-[\\w-]{8,}/g, '[slack_token]')\n    .replace(/\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b/g, '[cpf]')\n    .replace(/(?:\\(\\d{2}\\)\\s?|\\b\\d{2}\\s)9?\\d{4}-?\\d{4}\\b/g, '[phone]');\n}\n\nconst { execution, trigger, workflow } = $input.first().json;\nconst error = execution?.error ?? trigger?.error;\n\nreturn [{ json: {\n  workflow_name: workflow.name,\n  execution_id: execution?.id ?? null,\n  failed_node: execution?.lastNodeExecuted ?? error?.node?.name ?? null,\n  error_message: maskSensitive(error?.message || 'Erro sem mensagem').slice(0, 4000),\n} }];"
+      }
+    },
+    {
+      "id": "fail-incident",
+      "name": "Fail incident",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT r.* FROM (SELECT $1::jsonb AS f) input, oncall.fail_incident(f->>'execution_id', f->>'error_message') r",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "postgresApp",
+          "name": "Postgres app"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
+      "notes": "Continua mesmo com o banco fora: o aviso precisa sair."
+    },
+    {
+      "id": "build-alert",
+      "name": "Build alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const saved = $input.first().json;\nconst { workflow_name, execution_id, failed_node, error_message } = $('Read error').first().json;\n\nconst clip = (text, max) => {\n  const safe = String(text ?? '').trim().replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n  return safe.length <= max ? safe : safe.slice(0, max - 1).replace(/&[a-z]*$/, '') + '…';\n};\n\nconst { protocol, previous_status, new_status } = saved;\n// Sem incidente, a consulta volta vazia. Qualquer outra coisa sem protocolo é o banco que não respondeu.\nconst databaseDown = !protocol && Object.keys(saved).length > 0;\n\nlet title = '🚨 Falha em ' + clip(workflow_name, 80);\nif (protocol) {\n  title = '🚨 O plantonista falhou no ' + protocol + '\\n' + (previous_status === new_status\n    ? 'O incidente continua ' + new_status + '.'\n    : 'O incidente passou de ' + previous_status + ' para ' + new_status + '. Uma pessoa precisa assumir.');\n}\nconst where = [clip(workflow_name, 80), 'Nó: ' + (clip(failed_node, 80) || 'não informado'), execution_id ? 'Execução ' + execution_id : 'Sem execução'].join(' · ');\n\nreturn [{ json: { text: [\n  title + '\\n' + where,\n  'Erro: ' + clip(error_message, 2000),\n  ...(databaseDown ? ['O banco não respondeu, então o incidente pode estar desatualizado.'] : []),\n].join('\\n\\n') } }];"
+      }
+    },
+    {
+      "id": "alert-team",
+      "name": "Alert team",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "authentication": "accessToken",
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#plantao-workflows"
+        },
+        "messageType": "text",
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "unfurl_links": false,
+          "unfurl_media": false
+        }
+      },
+      "webhookId": "error-handler-alert-team",
+      "credentials": {
+        "slackApi": {
+          "id": "slackAccount",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Workflow failed": {
+      "main": [
+        [
+          {
+            "node": "Read error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read error": {
+      "main": [
+        [
+          {
+            "node": "Fail incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fail incident": {
+      "main": [
+        [
+          {
+            "node": "Build alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build alert": {
+      "main": [
+        [
+          {
+            "node": "Alert team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
