@@ -18,7 +18,7 @@ const IDS = {
 };
 const ERROR_WORKFLOWS = { orderSync: 'incidentResponse', incidentResponse: 'errorHandler', mcpOpsServer: 'errorHandler' };
 const HTTP_REQUESTS = ['orderSync/Fetch orders', 'incidentResponse/Retry execution'];
-const SECRET = /AIza[\w-]{20,}|xox[abp]-[\w-]{8,}|Bearer [\w.-]{16,}|eyJ[\w-]{20,}/;
+const SECRET = /AIza[\w-]{20,}|AQ\.[\w-]{20,}|xox[abp]-[\w-]{8,}|Bearer [\w.-]{16,}|eyJ[\w-]{20,}/;
 
 const credentials = new Map(JSON.parse(fs.readFileSync('configs/credentials.template.json', 'utf8')).map((c) => [c.id, c]));
 const workflows = allWorkflows();

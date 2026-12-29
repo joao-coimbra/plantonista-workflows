@@ -13,6 +13,7 @@ const cases = {
   'ligue (11) 98765-4321': 'ligue [phone]',
   'Authorization: Bearer abc.def-123': 'Authorization: Bearer [token]',
   [`key=AIza${'x'.repeat(35)}`]: 'key=[api_key]',
+  [`chave AQ.${'x'.repeat(40)}`]: 'chave [api_key]',
   [`token xoxb-${'1'.repeat(12)}`]: 'token [slack_token]',
   [`chave eyJ${'a'.repeat(20)}.eyJ${'b'.repeat(20)}.${'c'.repeat(20)}`]: 'chave [token]',
   'status 503 em 1200 ms, execução 41': 'status 503 em 1200 ms, execução 41',
