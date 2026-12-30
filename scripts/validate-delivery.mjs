@@ -10,7 +10,7 @@ const REQUIRED = [
   ...['order-sync', 'mock-orders-api', 'ticket-triage', 'manual-incident'].map((name) => `n8n/demo/${name}.json`),
   ...['postgres-schema.sql', 'oncall-prompt.md', 'diagnosis.schema.json', 'eval-cases.json', 'mask-sensitive.js', 'credentials.template.json'].map((name) => `configs/${name}`),
   'grafana/dashboards/plantonista.json', 'docs/decisoes-stack.md', 'docs/parte-teorica.html', 'docs/Observabilidade-Plantonista-Workflows.pdf',
-  ...['incident-response', 'investigation', 'mcp-server', 'slack-aprovacao', 'slack-resolvido', 'sem-evidencia', 'falha-silenciosa', 'painel', 'avaliacao'].map((name) => `docs/images/print-${name}.png`),
+  ...['incident-response-1', 'incident-response-2', 'incident-response-3', 'investigation', 'mcp-server', 'slack-aprovacao', 'slack-resolvido', 'sem-evidencia', 'falha-silenciosa', 'painel', 'avaliacao'].map((name) => `docs/images/print-${name}.png`),
 ];
 
 const SECRETS = {

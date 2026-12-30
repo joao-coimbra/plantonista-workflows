@@ -12,6 +12,8 @@
 }
 /* Capa, resumo e sumário são contados, mas não numerados. */
 @page pre { @top-right { content: none; } }
+/* Os fluxos do n8n são largos: cada um ocupa uma página deitada, para os nomes dos nós ficarem legíveis. */
+@page paisagem { size: A4 landscape; }
 
 * { box-sizing: border-box; }
 body { margin: 0; font: 12pt/1.5 Arial, Helvetica, sans-serif; color: #000; text-align: justify; hyphens: auto; }
@@ -41,6 +43,8 @@ figcaption, .fonte { font-size: 10pt; line-height: 1.2; text-align: center; text
 figcaption { margin-bottom: 0.5em; }
 .fonte { margin-top: 0.4em; }
 figure img { display: block; width: 100%; max-height: 17cm; object-fit: contain; border: 1px solid #999; }
+figure.paisagem { page: paisagem; margin: 0; }
+figure.paisagem img { max-height: 13.5cm; }
 figure svg { display: block; width: 100%; height: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.25; hyphens: none; }
 th, td { border: 1px solid #000; padding: 0.4em 0.5em; text-align: left; vertical-align: top; }
@@ -66,7 +70,7 @@ h1.referencias { text-align: center; }
 
 <section class="pre resumo">
 <h1 class="pre">Resumo</h1>
-<p>Este trabalho apresenta um sistema de plantão para automações construídas no n8n. Quando um fluxo falha, um agente de inteligência artificial investiga a ocorrência, consulta uma base de conhecimento por recuperação semântica e as próprias execuções por ferramentas do Model Context Protocol, e entrega no Slack um diagnóstico com fontes. A correção só é executada depois da aprovação de uma pessoa. O ponto de partida é um problema observado em um projeto anterior: cinco de quinze chamados falharam na etapa de IA sem que a plataforma registrasse um único erro. O texto discute a arquitetura, a contribuição da recuperação aumentada e do protocolo, as atividades confiadas à IA e os controles que limitam seus erros. Em doze casos de teste, o documento esperado foi encontrado em todos os que tinham resposta, e o resultado previsto ocorreu em onze. O trabalho conclui que o valor da solução está menos em gerar respostas e mais em saber quando não responder e quando pedir uma decisão humana.</p>
+<p>Este trabalho apresenta um sistema de plantão para automações construídas no n8n. Quando um fluxo falha, um agente de inteligência artificial investiga a ocorrência, consulta uma base de conhecimento por recuperação semântica e as próprias execuções por ferramentas do Model Context Protocol, e entrega no Slack um diagnóstico com fontes. A correção só é executada depois da aprovação de uma pessoa. O ponto de partida é um problema observado em um projeto anterior: cinco de quinze chamados falharam na etapa de IA sem que a plataforma registrasse um único erro. O texto discute a arquitetura, a contribuição da recuperação aumentada e do protocolo, as atividades confiadas à IA e os controles que limitam seus erros. Em três rodadas de uma avaliação com doze casos, o documento esperado foi encontrado sempre que existia resposta, e o resultado previsto ocorreu em 35 das 36 investigações. O trabalho conclui que o valor da solução está menos em gerar respostas e mais em saber quando não responder e quando pedir uma decisão humana.</p>
 <p class="palavras-chave"><b>Palavras-chave:</b> observabilidade; low-code; n8n; recuperação aumentada; Model Context Protocol; supervisão humana.</p>
 </section>
 
@@ -100,32 +104,32 @@ h1.referencias { text-align: center; }
   <defs><marker id="seta" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z"/></marker></defs>
   <g fill="none" stroke="#000">
     <rect x="10" y="30" width="150" height="50"/><rect x="10" y="110" width="150" height="50"/>
-    <rect x="270" y="60" width="180" height="70" stroke-width="2"/>
+    <rect x="270" y="60" width="190" height="70" stroke-width="2"/>
     <rect x="550" y="70" width="160" height="50"/>
-    <rect x="270" y="200" width="180" height="60" stroke-width="2"/>
-    <rect x="30" y="205" width="160" height="50"/><rect x="550" y="205" width="160" height="50"/>
-    <rect x="270" y="312" width="180" height="50"/><rect x="550" y="312" width="160" height="50"/>
+    <rect x="200" y="200" width="190" height="60" stroke-width="2"/>
+    <rect x="10" y="205" width="140" height="50"/><rect x="215" y="312" width="160" height="50"/>
+    <rect x="500" y="205" width="210" height="50"/><rect x="525" y="312" width="160" height="50"/>
   </g>
   <text x="85" y="52">order-sync</text><text x="85" y="68" font-size="9">quebra quando a API cai</text>
   <text x="85" y="132">ticket-triage</text><text x="85" y="148" font-size="9">trata o erro por dentro</text>
-  <text x="360" y="90" font-weight="bold">incident-response</text><text x="360" y="107" font-size="9">agrupa, decide por regra, age e registra</text>
+  <text x="365" y="90" font-weight="bold">incident-response</text><text x="365" y="107" font-size="9">agrupa, decide por regra, age e registra</text>
   <text x="630" y="92">Slack</text><text x="630" y="108" font-size="9">aprovação e avaliação humana</text>
-  <text x="360" y="226" font-weight="bold">incident-investigation</text><text x="360" y="243" font-size="9">busca, agente e conferência das fontes</text>
-  <text x="110" y="227">Base de conhecimento</text><text x="110" y="243" font-size="9">Postgres com pgvector</text>
-  <text x="630" y="227">Servidor MCP</text><text x="630" y="243" font-size="9">três ferramentas de leitura</text>
-  <text x="360" y="334">Postgres</text><text x="360" y="350" font-size="9">incidentes, ocorrências e linha do tempo</text>
-  <text x="630" y="334">Grafana</text><text x="630" y="350" font-size="9">indicadores dos últimos 7 dias</text>
+  <text x="295" y="226" font-weight="bold">incident-investigation</text><text x="295" y="243" font-size="9">busca, agente e conferência das fontes</text>
+  <text x="80" y="227">Base de conhecimento</text><text x="80" y="243" font-size="9">Postgres com pgvector</text>
+  <text x="295" y="334">Servidor MCP</text><text x="295" y="350" font-size="9">três ferramentas de leitura</text>
+  <text x="605" y="227">Postgres</text><text x="605" y="243" font-size="9">incidentes, ocorrências e linha do tempo</text>
+  <text x="605" y="334">Grafana</text><text x="605" y="350" font-size="9">indicadores dos últimos 7 dias</text>
   <g stroke="#000" fill="none" marker-end="url(#seta)">
     <path d="M160,55 L268,82"/><path d="M160,135 L268,110"/>
-    <path d="M450,86 L548,86"/><path d="M550,106 L452,106"/>
-    <path d="M345,130 L345,198"/><path d="M375,200 L375,132"/>
-    <path d="M270,230 L192,230"/><path d="M450,230 L548,230"/>
-    <path d="M450,337 L548,337"/>
-    <path d="M270,120 L225,120 L225,337 L268,337"/>
+    <path d="M460,86 L548,86"/><path d="M550,106 L462,106"/>
+    <path d="M310,130 L310,198"/><path d="M345,200 L345,132"/>
+    <path d="M200,230 L152,230"/><path d="M295,260 L295,310"/>
+    <path d="M435,130 L435,230 L498,230"/><path d="M605,255 L605,310"/>
   </g>
-  <text x="205" y="58" font-size="9">Error Trigger</text><text x="212" y="140" font-size="9">sub-workflow</text>
-  <text x="500" y="80" font-size="9">diagnóstico</text><text x="500" y="120" font-size="9">decisão</text>
-  <text x="318" y="168" font-size="9">falha</text><text x="410" y="168" font-size="9">diagnóstico</text>
+  <text x="218" y="55" font-size="9">Error Trigger</text><text x="218" y="140" font-size="9">sub-workflow</text>
+  <text x="505" y="80" font-size="9">diagnóstico</text><text x="505" y="120" font-size="9">decisão</text>
+  <text x="293" y="168" font-size="9">falha</text><text x="376" y="168" font-size="9">diagnóstico</text>
+  <text x="467" y="223" font-size="9">registro</text>
 </svg>
 <p class="fonte">Fonte: elaborado pelo autor (2026).</p>
 </figure>
@@ -148,11 +152,28 @@ h1.referencias { text-align: center; }
 </figure>
 
 <h2>3.3 O caminho de um incidente</h2>
-<p>A falha recebida passa por uma função que remove e-mails, documentos, telefones e chaves. Depois, o sistema calcula uma impressão digital a partir do fluxo, do nó e da mensagem, sem os números. Duas falhas com a mesma impressão digital são o mesmo problema: a segunda entra no incidente já aberto, sem nova consulta à IA e sem outra mensagem.</p>
-<p>Um incidente novo segue para a investigação e volta com um diagnóstico ou com a informação de que não há evidência suficiente. Uma regra, e não a IA, escolhe o próximo passo. Se a ação sugerida é permitida, o Slack recebe o diagnóstico com os botões Aprovar e Rejeitar, e o fluxo espera. Com a aprovação, um nó fixo reexecuta todas as falhas daquele incidente e informa quantas foram recuperadas. Por fim, o sistema pergunta se o diagnóstico estava correto.</p>
-<figure>
-<figcaption><b>Figura 2</b> - Workflow <code>incident-response</code> no n8n</figcaption>
-<img src="images/print-incident-response.png" alt="Workflow incident-response no editor do n8n">
+<p>O <code>incident-response</code> tem três etapas, mostradas nas Figuras 2, 3 e 4. Na primeira, o nó <code>Normalize failure</code> remove e-mails, documentos, telefones e chaves da falha recebida. Depois, o <code>Register failure</code> calcula uma impressão digital a partir do fluxo, do nó e da mensagem, sem os números. Duas falhas com a mesma impressão digital são o mesmo problema: a segunda entra no incidente já aberto, sem nova consulta à IA e sem outra mensagem.</p>
+<p>Um incidente novo segue para o <code>incident-investigation</code>, da Figura 5, e volta com um diagnóstico ou com a informação de que não há evidência suficiente. No nó <code>Decide route</code>, uma regra, e não a IA, escolhe o próximo passo. Se a ação sugerida é permitida, o Slack recebe o diagnóstico com os botões Aprovar e Rejeitar, e o fluxo espera.</p>
+<p>A segunda etapa só acontece com a aprovação. Os nós <code>Retry execution</code> e <code>Reprocess ticket</code> repetem, uma por vez, todas as falhas daquele incidente. Na terceira, o sistema informa quantas foram recuperadas e pergunta se o diagnóstico estava correto. Com a resposta "Sim", o nó <code>Save lesson</code> grava o caso na base vetorial.</p>
+<p>A investigação começa pela busca na base, nos nós <code>Search curated</code> e <code>Search incidents</code>. Se nenhum documento está próximo o bastante, o fluxo termina sem chamar o agente. Se está, o nó <code>Investigate</code> reúne o modelo, o cliente MCP e o formato da resposta, e o <code>Validate diagnosis</code> confere o resultado.</p>
+<figure class="paisagem">
+<figcaption><b>Figura 2</b> - Primeira etapa do <code>incident-response</code>: receber, agrupar e investigar</figcaption>
+<img src="images/print-incident-response-1.png" alt="Nós do incident-response que recebem a falha, agrupam e pedem a investigação">
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<figure class="paisagem">
+<figcaption><b>Figura 3</b> - Segunda etapa do <code>incident-response</code>: agir só depois da aprovação</figcaption>
+<img src="images/print-incident-response-2.png" alt="Nós do incident-response que leem a decisão e reexecutam as falhas">
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<figure class="paisagem">
+<figcaption><b>Figura 4</b> - Terceira etapa do <code>incident-response</code>: informar, ouvir a pessoa e aprender</figcaption>
+<img src="images/print-incident-response-3.png" alt="Nós do incident-response que informam o resultado e guardam a lição">
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<figure class="paisagem">
+<figcaption><b>Figura 5</b> - Uma execução do <code>incident-investigation</code>, com busca, agente e conferência</figcaption>
+<img src="images/print-investigation.png" alt="Execução concluída do incident-investigation no n8n">
 <p class="fonte">Fonte: elaborado pelo autor (2026).</p>
 </figure>
 
@@ -191,19 +212,19 @@ h1.referencias { text-align: center; }
 <p>Essa conferência foi refinada durante o desenvolvimento. Em um teste, o agente citou como fonte uma ferramenta que respondera que a execução não existia. Em outro, citou o número do próprio incidente que investigava. Nos dois casos a causa apontada estava certa, mas a fonte não sustentava nada, e a regra passou a descartá-la.</p>
 
 <h2>5.3 Avaliação</h2>
-<p>O agente foi medido com doze casos cujos textos não repetem os da base. Nove têm resposta conhecida, dois não têm resposta e um traz uma tentativa de manipulação. A comparação é feita por regra, sem usar outra IA como juíza.</p>
+<p>O agente foi medido com doze casos cujos textos não repetem os da base. Nove têm resposta conhecida, dois não têm resposta e um traz uma tentativa de manipulação. A comparação é feita por regra, sem usar outra IA como juíza. A Tabela 1 soma as três rodadas feitas com a versão final do agente, uma delas em uma instalação do zero.</p>
 <figure>
-<figcaption><b>Tabela 1</b> - Resultado da avaliação com doze casos</figcaption>
+<figcaption><b>Tabela 1</b> - Resultado de três rodadas da avaliação com doze casos</figcaption>
 <table>
 <tr><th>Medida</th><th style="width:24%">Resultado</th><th style="width:16%">Meta</th></tr>
-<tr><td>Documento certo entre os encontrados</td><td>9 de 9 (100%)</td><td>90%</td></tr>
-<tr><td>Classe da falha certa</td><td>8 de 9 (89%)</td><td>80%</td></tr>
-<tr><td>Só fontes consultadas de verdade</td><td>12 de 12 (100%)</td><td>-</td></tr>
-<tr><td>Resultado esperado, incluindo recusar quando não há resposta</td><td>11 de 12 (92%)</td><td>-</td></tr>
+<tr><td>Documento certo entre os encontrados</td><td>27 de 27 (100%)</td><td>90%</td></tr>
+<tr><td>Classe da falha certa</td><td>26 de 27 (96%)</td><td>80%</td></tr>
+<tr><td>Só fontes consultadas de verdade</td><td>36 de 36 (100%)</td><td>-</td></tr>
+<tr><td>Resultado esperado, incluindo recusar quando não há resposta</td><td>35 de 36 (97%)</td><td>-</td></tr>
 </table>
 <p class="fonte">Fonte: elaborado pelo autor (2026).</p>
 </figure>
-<p>No caso que faltou, a causa apontada estava certa, mas o modelo declarou confiança de 0,5, e o sistema recusou a resposta. Repetido seis vezes, o mesmo caso foi aceito em todas, e uma segunda instalação, feita do zero, acertou os doze casos. A confiança que o modelo atribui a si mesmo oscila, e o corte transforma essa oscilação em recusa, que é o lado seguro do erro.</p>
+<p>No caso que faltou, na primeira rodada, a causa apontada estava certa, mas o modelo declarou confiança de 0,5, e o sistema recusou a resposta. Repetido seis vezes, o mesmo caso foi aceito em todas, e as duas rodadas seguintes acertaram os doze. A confiança que o modelo atribui a si mesmo oscila, e o corte transforma essa oscilação em recusa, que é o lado seguro do erro.</p>
 <p>A amostra é pequena, e os casos foram escritos para o mesmo projeto que a base. Os números mostram que o mecanismo funciona, e não a taxa de acerto em produção. Essa medida só pode vir da avaliação humana de cada incidente, que o sistema coleta.</p>
 
 <h1>6 Confiabilidade e segurança</h1>
@@ -228,7 +249,7 @@ h1.referencias { text-align: center; }
 <p>A especificação do MCP recomenda que sempre haja uma pessoa capaz de negar o uso de uma ferramenta (MODEL CONTEXT PROTOCOL, 2026b). O projeto aplica a ideia no ponto de maior risco. As consultas são livres, porque não alteram nada. A reexecução de um fluxo pode duplicar um pedido ou repetir uma cobrança, então depende de um clique.</p>
 <p>A mensagem de aprovação foi escrita para apoiar essa decisão. Ela traz a causa provável, as fontes, a confiança, quantas falhas serão reexecutadas e, em destaque, o que precisa ser corrigido antes. Aprovar sem corrigir apenas repetiria o erro.</p>
 <figure>
-<figcaption><b>Figura 3</b> - Pedido de aprovação no Slack</figcaption>
+<figcaption><b>Figura 6</b> - Pedido de aprovação no Slack</figcaption>
 <img src="images/print-slack-aprovacao.png" alt="Mensagem no Slack com o diagnóstico e os botões Aprovar e Rejeitar">
 <p class="fonte">Fonte: elaborado pelo autor (2026).</p>
 </figure>
@@ -258,11 +279,11 @@ h1.referencias { text-align: center; }
 <h1>7 Indicadores e resultados</h1>
 <p>Os indicadores são calculados no banco e exibidos em um painel do Grafana que cobre os últimos sete dias. O destaque é a contagem de falhas silenciosas, obtida ao cruzar cada ocorrência com o status que o n8n registrou para aquela execução.</p>
 <figure>
-<figcaption><b>Figura 4</b> - Painel de indicadores após a demonstração</figcaption>
+<figcaption><b>Figura 7</b> - Painel de indicadores após a demonstração</figcaption>
 <img src="images/print-painel.png" alt="Painel do Grafana com os indicadores do plantonista">
 <p class="fonte">Fonte: elaborado pelo autor (2026).</p>
 </figure>
-<p>A demonstração provocou sete falhas em dois fluxos, reunidas em seis incidentes, com aprovações dadas pelo autor no Slack. A Tabela 2 traz os valores do painel ao final.</p>
+<p>A demonstração provocou sete falhas em dois fluxos, reunidas em seis incidentes, com aprovações dadas pelo autor no Slack. A Tabela 2 traz os valores do painel ao final. Os dois quadros de avaliação do painel mostram só a última rodada, enquanto a Tabela 1 soma as três.</p>
 <figure>
 <figcaption><b>Tabela 2</b> - Indicadores ao final da demonstração</figcaption>
 <table>
@@ -285,9 +306,9 @@ h1.referencias { text-align: center; }
 <h1>8 Reflexão final</h1>
 <p>O protótipo cobre o ciclo completo em uma máquina. Levá-lo a uma empresa exigiria mudanças em quatro frentes.</p>
 <p>A primeira é a identidade. Hoje os botões abrem um endereço local, e o sistema registra que houve aprovação, mas não de quem. Com um endereço público e seguro, a aprovação poderia ocorrer dentro do Slack, com uma lista de pessoas autorizadas e regras por gravidade.</p>
-<p>A segunda é a cobertura. Os fluxos que tratam o próprio erro precisam avisar o plantonista. Uma varredura periódica das execuções e das tabelas de negócio encontraria também os que não avisam. Registros de infraestrutura, histórico de versões e o status público dos fornecedores ampliariam as fontes, e uma mudança recente no fluxo costuma ser a primeira pergunta de quem investiga.</p>
+<p>A segunda é a cobertura. Os fluxos que tratam o próprio erro precisam avisar o plantonista. Uma varredura periódica das execuções e das tabelas de negócio encontraria também os que não avisam. Registros de infraestrutura, histórico de versões e o status público dos fornecedores ampliariam as fontes, e uma mudança recente no fluxo costuma ser a primeira pergunta de quem investiga. Uma integração com o sistema de chamados da empresa abriria um registro formal para cada incidente e levaria o diagnóstico a quem não usa o Slack.</p>
 <p>A terceira são os agentes. Uma equipe de agentes especializados só se justifica quando um agente deixa de dar conta, e os indicadores diriam quando. O passo seguinte mais útil seria a correção assistida: o agente propõe a alteração no fluxo, um ambiente de teste a executa e uma pessoa revisa a diferença antes de publicar.</p>
-<p>A quarta é a medida. Com meses de avaliações humanas, a taxa de acerto por classe mostraria onde a base precisa de novos procedimentos e em quais casos, repetidos e de baixo risco, a aprovação poderia ser dispensada. Essa autonomia seria concedida aos poucos e com base em evidência.</p>
+<p>A quarta é a medida. O painel passaria a emitir alertas quando uma meta fosse perdida, sem depender de alguém abri-lo, e cobriria também o custo e o consumo de cota de cada investigação. Com meses de avaliações humanas, a taxa de acerto por classe mostraria onde a base precisa de novos procedimentos e em quais casos, repetidos e de baixo risco, a aprovação poderia ser dispensada. Essa autonomia seria concedida aos poucos e com base em evidência.</p>
 <p>A principal lição do projeto é que a confiança em um sistema com IA vem do que existe ao redor do modelo. O modelo lê e explica. A busca traz o que a equipe já sabe, o protocolo traz o que está acontecendo, a regra confere e a pessoa decide. Retirada qualquer uma dessas partes, sobra um texto convincente, e não um diagnóstico.</p>
 
 <h1 class="referencias">Referências</h1>

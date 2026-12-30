@@ -192,11 +192,11 @@ São 12 casos de teste, com textos que não repetem os da base: 9 com resposta c
 | Medida | Resultado | Meta |
 |---|---|---|
 | Documento certo entre os encontrados | 100% | 90% |
-| Classe da falha certa | 89% | 80% |
+| Classe da falha certa | 100% | 80% |
 | Só fontes consultadas de verdade | 100% | – |
-| Resultado esperado, incluindo recusar quando não há resposta | 92% | – |
+| Resultado esperado, incluindo recusar quando não há resposta | 100% | – |
 
-O caso que faltou teve o diagnóstico certo com confiança baixa e virou recusa. Em uma instalação do zero, a mesma avaliação acertou os 12 casos: a confiança que o modelo declara varia de uma rodada para outra. A amostra é pequena, e os casos foram escritos para este projeto. O resultado mostra que o mecanismo funciona, não a taxa de acerto em produção.
+Os números são da rodada de 30/12/2026. Com a versão final do agente foram três rodadas, uma delas em uma instalação do zero, e o resultado esperado saiu em 11, 12 e 12 dos 12 casos. O que faltou teve o diagnóstico certo com confiança baixa e virou recusa: a confiança que o modelo declara varia de uma rodada para outra. A amostra é pequena, e os casos foram escritos para este projeto. O resultado mostra que o mecanismo funciona, não a taxa de acerto em produção.
 
 ## Segurança
 
@@ -250,11 +250,23 @@ O erro só diz que o formato não serviu. A causa veio da ferramenta MCP, que le
 
 ### Fluxo principal
 
-O `incident-response` em três faixas: receber e investigar, agir depois da aprovação, informar e aprender.
+O `incident-response` anda da esquerda para a direita, em três etapas.
 
-![Workflow incident-response](docs/images/print-incident-response.png)
+**1. Receber, agrupar e investigar.** Um incidente novo segue para a investigação. Uma falha repetida para no `New incident?`, sem mensagem nova.
+
+![Primeira etapa do incident-response](docs/images/print-incident-response-1.png)
+
+**2. Agir só depois da aprovação.** O `Action approved?` separa a decisão da pessoa. Só o caminho aprovado chega ao laço que reexecuta as falhas.
+
+![Segunda etapa do incident-response](docs/images/print-incident-response-2.png)
+
+**3. Informar, ouvir a pessoa e aprender.** O resultado vai para o Slack, e um diagnóstico confirmado entra na base vetorial.
+
+![Terceira etapa do incident-response](docs/images/print-incident-response-3.png)
 
 ### Investigação com RAG, agente e MCP
+
+Investigação de uma queda da API de pedidos: a busca encontra documentos próximos, o agente consulta a ferramenta MCP `ops`, e o `Validate diagnosis` confere as fontes.
 
 ![Execução do incident-investigation](docs/images/print-investigation.png)
 
@@ -278,7 +290,7 @@ As três ferramentas que o agente consulta. Nenhuma altera dados.
 
 ### Falha silenciosa
 
-A execução aparece como sucesso no n8n, mas o plantonista abriu um incidente para ela.
+A execução 852, do INC-1168, aparece como sucesso no n8n. A classificação falhou por dentro, e o `Notify on-call` avisou o plantonista.
 
 ![Execução com status de sucesso que virou incidente](docs/images/print-falha-silenciosa.png)
 

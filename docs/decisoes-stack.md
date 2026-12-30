@@ -70,6 +70,8 @@ Cinco partes do desenho dependiam de comportamento do n8n que a documentação n
 
 **Por que ficou assim.** Com `gemini-3.5-flash-lite` e Structured Output Parser, as cinco execuções seguidas chamaram a ferramenta e preencheram todos os campos. `returnIntermediateSteps` lista as ferramentas usadas de fato, e é essa lista que a regra de evidência confere.
 
+A instrução pede a consulta, mas não a garante. O agente consultou a execução nos sete incidentes guardados que tinham diagnóstico. Em três repetições diretas de uma falha já confirmada na base, pulou a consulta em duas e respondeu só com os documentos. O diagnóstico foi o mesmo, e as fontes listadas continuaram verdadeiras.
+
 ### Reexecutar a execução original
 
 **Contexto.** Depois da aprovação, o sistema precisa repetir o trabalho que falhou e saber se deu certo.
@@ -103,11 +105,11 @@ O n8n aceita repetir uma execução que alguém já recuperou no editor: ele só
 | Medida | Resultado | Meta |
 |---|---|---|
 | Documento certo entre os trechos encontrados | 9 de 9 | 90% |
-| Classe da falha certa | 8 de 9 (89%) | 80% |
+| Classe da falha certa | 9 de 9 | 80% |
 | Só fontes consultadas de verdade | 12 de 12 | Sem meta |
-| Resultado esperado, incluindo recusar quando não há resposta | 11 de 12 (92%) | Sem meta |
+| Resultado esperado, incluindo recusar quando não há resposta | 12 de 12 | Sem meta |
 
-Estes números são da rodada feita com a versão final da instrução do agente. As três rodadas anteriores, com versões anteriores, deram 12 de 12. O caso que faltou, T03, teve o diagnóstico certo com confiança 0,5, abaixo do corte de 0,6, e virou recusa. Repetido 6 vezes, passou nas 6, com confiança entre 0,6 e 0,85. A confiança que o modelo declara oscila, e o corte transforma essa oscilação em recusa, que é o lado seguro do erro.
+Estes números são da rodada de 30/12/2026. Com a versão final da instrução do agente foram três: 11 de 12 em 29/12, 12 de 12 em uma instalação do zero e 12 de 12 em 30/12. O caso que faltou, T03, teve o diagnóstico certo com confiança 0,5, abaixo do corte de 0,6, e virou recusa. Repetido 6 vezes, passou nas 6, com confiança entre 0,6 e 0,85. A confiança que o modelo declara oscila, e o corte transforma essa oscilação em recusa, que é o lado seguro do erro.
 
 O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e a base foram escritos para o mesmo projeto. Ele mostra que o mecanismo funciona, não a taxa de acerto em produção. Essa medida vem da avaliação humana de cada incidente.
 
