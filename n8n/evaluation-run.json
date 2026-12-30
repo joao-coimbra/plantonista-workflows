@@ -166,7 +166,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        880,
+        1100,
         0
       ],
       "parameters": {
@@ -191,7 +191,7 @@
       "typeVersion": 2.9,
       "position": [
         880,
-        200
+        0
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -213,7 +213,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1320,
         0
       ],
       "parameters": {
@@ -226,7 +226,7 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        1320,
+        1540,
         0
       ],
       "parameters": {
@@ -240,7 +240,7 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1540,
+        1760,
         100
       ],
       "parameters": {
@@ -361,7 +361,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1780,
+        2000,
         100
       ],
       "parameters": {
@@ -374,7 +374,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        2000,
+        2220,
         100
       ],
       "parameters": {
@@ -397,7 +397,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        2220,
+        2440,
         100
       ],
       "parameters": {
@@ -413,7 +413,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        1540,
+        1760,
         -140
       ],
       "parameters": {
