@@ -1,0 +1,1446 @@
+{
+  "uid": "plantonista",
+  "title": "Plantonista de workflows",
+  "description": "Últimos 7 dias, sem os incidentes de teste.",
+  "tags": [],
+  "timezone": "browser",
+  "schemaVersion": 42,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 0,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {
+    "hidden": true
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Falhas silenciosas",
+      "description": "Falhas que o n8n marca como sucesso, porque o fluxo tratou o erro. Sem o plantonista, ninguém veria.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT silent_failures FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#191919",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 72
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Silenciosas sobre o total de falhas",
+      "description": "Só entram falhas cuja execução ainda existe no n8n.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT silent_rate FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#191919",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Falhas sem solução · meta: 0",
+      "description": "Ocorrências que não foram recuperadas nem corrigidas à mão.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT unresolved_occurrences FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#008a17",
+                "value": null
+              },
+              {
+                "color": "#ec4647",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Incidentes abertos em 7 dias",
+      "description": "Falhas iguais entram no mesmo incidente.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT total_incidents FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#191919",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Investigações concluídas · meta: 95%",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT investigated_rate FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ec4647",
+                "value": null
+              },
+              {
+                "color": "#008a17",
+                "value": 0.95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Diagnóstico, p95 · meta: até 60 s",
+      "description": "Da abertura ao diagnóstico, sem a espera pela pessoa.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT diagnosis_p95_s FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#008a17",
+                "value": null
+              },
+              {
+                "color": "#ec4647",
+                "value": 60
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Diagnóstico, p50",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT diagnosis_p50_s FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 1,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#191919",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Tempo até resolver",
+      "description": "Média, da abertura ao fechamento dos incidentes resolvidos.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 6,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT resolution_avg_min FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 1,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#191919",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Diagnósticos corretos · meta: 80%",
+      "description": "Respostas \"Sim\" sobre o total de respostas no Slack.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 7,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT correct_rate FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ec4647",
+                "value": null
+              },
+              {
+                "color": "#008a17",
+                "value": 0.8
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Ações aprovadas",
+      "description": "Aprovações sobre as ações que uma pessoa aprovou ou rejeitou.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 10,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT approval_rate FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#191919",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Sem evidência",
+      "description": "Incidentes em que o plantonista preferiu dizer que não sabe.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 6,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT insufficient_rate FROM oncall.v_kpis_7d"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#191919",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Avaliação: documento · meta: 90%",
+      "description": "Documento esperado entre os encontrados, nos casos de teste com resposta.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT doc_hit_rate FROM oncall.v_eval_latest"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ec4647",
+                "value": null
+              },
+              {
+                "color": "#008a17",
+                "value": 0.9
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Avaliação: classe · meta: 80%",
+      "description": "Classe da falha certa, nos casos de teste com resposta.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 10,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT class_hit_rate FROM oncall.v_eval_latest"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "noValue": "–",
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "–",
+                  "color": "#191919",
+                  "index": 0
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "#191919"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#ec4647",
+                "value": null
+              },
+              {
+                "color": "#008a17",
+                "value": 0.8
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "text": {
+          "valueSize": 42
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "barchart",
+      "title": "Falhas por classe",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT CASE failure_class WHEN 'model_quota' THEN 'Cota do modelo' WHEN 'model_output' THEN 'Saída do modelo' WHEN 'credential' THEN 'Credencial' WHEN 'upstream_unavailable' THEN 'API externa fora' WHEN 'invalid_input' THEN 'Entrada inválida' WHEN 'configuration' THEN 'Configuração' WHEN 'unknown' THEN 'Desconhecida' WHEN 'undiagnosed' THEN 'Sem diagnóstico' END AS nome, sum(failures)::int AS falhas FROM oncall.v_failures_7d GROUP BY failure_class ORDER BY 2 DESC, 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nenhuma falha",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#257de0"
+          },
+          "custom": {
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "axisGridShow": false,
+            "axisPlacement": "auto",
+            "axisBorderShow": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "falhas"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "nome",
+        "showValue": "always",
+        "barWidth": 0.5,
+        "barRadius": 0.15,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "hidden",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "text": {
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "barchart",
+      "title": "Falhas por fluxo",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 14,
+        "w": 5,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT workflow_name AS nome, sum(failures)::int AS falhas FROM oncall.v_failures_7d GROUP BY workflow_name ORDER BY 2 DESC, 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Nenhuma falha",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#257de0"
+          },
+          "custom": {
+            "fillOpacity": 100,
+            "lineWidth": 0,
+            "axisGridShow": false,
+            "axisPlacement": "auto",
+            "axisBorderShow": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "falhas"
+            },
+            "properties": [
+              {
+                "id": "custom.axisPlacement",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "xField": "nome",
+        "showValue": "always",
+        "barWidth": 0.5,
+        "barRadius": 0.15,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "hidden",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "text": {
+          "valueSize": 14
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Últimos incidentes",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "oncall"
+      },
+      "gridPos": {
+        "x": 11,
+        "y": 14,
+        "w": 13,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "oncall"
+          },
+          "format": "table",
+          "editorMode": "code",
+          "rawQuery": true,
+          "rawSql": "SELECT protocol AS \"Incidente\", workflow_name AS \"Fluxo\", coalesce(failure_class, 'undiagnosed') AS \"Classe\", status AS \"Situação\", feedback AS \"Diagnóstico\" FROM oncall.v_recent_failures ORDER BY opened_at DESC LIMIT 20"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nenhum incidente",
+          "custom": {
+            "align": "left",
+            "filterable": false,
+            "minWidth": 90
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Situação"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 175
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Classe"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "model_quota": {
+                        "text": "Cota do modelo",
+                        "index": 0
+                      },
+                      "model_output": {
+                        "text": "Saída do modelo",
+                        "index": 1
+                      },
+                      "credential": {
+                        "text": "Credencial",
+                        "index": 2
+                      },
+                      "upstream_unavailable": {
+                        "text": "API externa fora",
+                        "index": 3
+                      },
+                      "invalid_input": {
+                        "text": "Entrada inválida",
+                        "index": 4
+                      },
+                      "configuration": {
+                        "text": "Configuração",
+                        "index": 5
+                      },
+                      "unknown": {
+                        "text": "Desconhecida",
+                        "index": 6
+                      },
+                      "undiagnosed": {
+                        "text": "Sem diagnóstico",
+                        "index": 7
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Diagnóstico"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "–"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "correct": {
+                        "text": "Correto",
+                        "index": 0
+                      },
+                      "incorrect": {
+                        "text": "Errado",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Situação"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Open": {
+                        "text": "Investigando",
+                        "index": 0
+                      },
+                      "Awaiting_Approval": {
+                        "text": "Esperando aprovação",
+                        "index": 1
+                      },
+                      "Manual_Action": {
+                        "text": "Correção manual",
+                        "index": 2
+                      },
+                      "Acting": {
+                        "text": "Executando",
+                        "index": 3
+                      },
+                      "Resolved": {
+                        "text": "Resolvido",
+                        "index": 4
+                      },
+                      "Rejected": {
+                        "text": "Rejeitado",
+                        "index": 5
+                      },
+                      "Expired": {
+                        "text": "Prazo vencido",
+                        "index": 6
+                      },
+                      "Action_Failed": {
+                        "text": "Ação falhou",
+                        "index": 7
+                      },
+                      "Insufficient_Evidence": {
+                        "text": "Sem evidência",
+                        "index": 8
+                      },
+                      "Investigation_Error": {
+                        "text": "Investigação falhou",
+                        "index": 9
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ]
+}

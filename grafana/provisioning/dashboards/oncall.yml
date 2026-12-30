@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: plantonista
+    type: file
+    allowUiUpdates: false
+    # Acima de 10 s o Grafana lê o arquivo de tempos em tempos. Abaixo, espera um aviso de mudança que não chega em pastas do Windows.
+    updateIntervalSeconds: 15
+    options:
+      path: /var/lib/dashboards

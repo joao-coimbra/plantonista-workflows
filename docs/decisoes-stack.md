@@ -118,3 +118,21 @@ O número é bom, mas a amostra é pequena e tem um viés conhecido: os casos e 
 **Alternativa descartada.** Guardar todo incidente resolvido. Resolver não prova que a causa apontada estava certa.
 
 **Por que ficou assim.** O "Sim" grava o incidente e, só depois, remove a versão anterior do mesmo erro. Se a gravação falhar, a anterior continua valendo. No teste, a falha repetida encontrou o caso aprendido a 0,163 de distância, contra 0,325 do runbook, e o diagnóstico citou os dois. Incidentes de teste nunca entram.
+
+## Painel
+
+### Falha silenciosa se mede contra o próprio n8n
+
+**Contexto.** Um fluxo que trata o erro termina como sucesso na tela do n8n. É a falha que ninguém vê.
+
+**Alternativa descartada.** Contar as falhas que chegaram pelo aviso dos fluxos. Isso mede o caminho da mensagem, e não o que o n8n mostrou.
+
+**Por que ficou assim.** A conta cruza cada ocorrência com a execução registrada pelo n8n. Se ela não consta como erro, a falha foi silenciosa. Execuções já apagadas ficam fora, porque não dá para saber como terminaram.
+
+### O painel abre sem login, só para leitura
+
+**Contexto.** Quem avalia o projeto precisa abrir o painel sem receber uma senha.
+
+**Alternativa descartada.** Publicar a senha de administrador no README.
+
+**Por que ficou assim.** O visitante só visualiza, a porta atende apenas esta máquina, e a conexão usa um usuário do banco que lê só as views de indicadores. Em uma rede compartilhada, o acesso sem login precisaria sair.

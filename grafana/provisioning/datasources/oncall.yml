@@ -1,0 +1,17 @@
+apiVersion: 1
+datasources:
+  - name: Oncall
+    uid: oncall
+    type: grafana-postgresql-datasource
+    access: proxy
+    url: postgres:5432
+    # Só lê as views de indicadores.
+    user: oncall_reader
+    isDefault: true
+    editable: false
+    jsonData:
+      database: n8n
+      sslmode: disable
+      postgresVersion: 1700
+    secureJsonData:
+      password: $ONCALL_READER_PASSWORD

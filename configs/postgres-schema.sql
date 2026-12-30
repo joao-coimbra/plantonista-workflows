@@ -428,10 +428,52 @@ WHERE eval_set = 'test'
   AND run_id = (SELECT run_id FROM oncall.eval_results WHERE eval_set = 'test' ORDER BY created_at DESC, id DESC LIMIT 1);
 
 -- ---------------------------------------------------------------------------
+-- Indicadores dos últimos 7 dias, sem os incidentes de teste.
+-- ---------------------------------------------------------------------------
+
+CREATE OR REPLACE VIEW oncall.v_kpis_7d AS
+WITH incidents AS (
+  SELECT i.*, EXISTS (SELECT 1 FROM oncall.incident_events e WHERE e.incident_id = i.id AND e.step = 'approved') AS approved
+  FROM oncall.incidents i
+  WHERE NOT i.is_test AND i.opened_at > now() - interval '7 days'
+), incident_kpis AS (
+  SELECT
+    count(*)::int AS total_incidents,
+    avg((status <> 'Investigation_Error')::int)::float8 AS investigated_rate,
+    percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM diagnosed_at - opened_at)) AS diagnosis_p50_s,
+    percentile_cont(0.95) WITHIN GROUP (ORDER BY extract(epoch FROM diagnosed_at - opened_at)) AS diagnosis_p95_s,
+    (avg(extract(epoch FROM closed_at - opened_at)) FILTER (WHERE status = 'Resolved') / 60)::float8 AS resolution_avg_min,
+    avg((status = 'Insufficient_Evidence')::int)::float8 AS insufficient_rate,
+    -- Corrigir à mão não é decidir sobre uma ação proposta, então fica fora.
+    (avg(approved::int) FILTER (WHERE approved OR status = 'Rejected'))::float8 AS approval_rate,
+    (avg((feedback = 'correct')::int) FILTER (WHERE feedback IS NOT NULL))::float8 AS correct_rate
+  FROM incidents
+), occurrence_kpis AS (
+  -- Falha silenciosa: aconteceu, mas a execução não consta como erro no n8n.
+  -- Execução já apagada não entra na conta, porque não dá para saber como ela terminou.
+  SELECT
+    (count(*) FILTER (WHERE e.status NOT IN ('error', 'crashed')))::int AS silent_failures,
+    (avg((e.status NOT IN ('error', 'crashed'))::int) FILTER (WHERE e.id IS NOT NULL))::float8 AS silent_rate,
+    (count(*) FILTER (WHERE o.outcome IS NULL OR o.outcome = 'failed'))::int AS unresolved_occurrences
+  FROM incidents i
+  JOIN oncall.occurrences o ON o.incident_id = i.id
+  LEFT JOIN public.execution_entity e ON e.id::text = o.execution_id AND e."deletedAt" IS NULL
+)
+SELECT total_incidents, investigated_rate, silent_failures, silent_rate, unresolved_occurrences, diagnosis_p50_s, diagnosis_p95_s,
+  resolution_avg_min, insufficient_rate, approval_rate, correct_rate
+FROM incident_kpis, occurrence_kpis;
+
+CREATE OR REPLACE VIEW oncall.v_failures_7d AS
+SELECT (o.seen_at AT TIME ZONE 'America/Sao_Paulo')::date AS day, i.workflow_name, coalesce(i.failure_class, 'undiagnosed') AS failure_class, count(*)::int AS failures
+FROM oncall.occurrences o JOIN oncall.incidents i ON i.id = o.incident_id
+WHERE NOT i.is_test AND o.seen_at > now() - interval '7 days'
+GROUP BY 1, 2, 3;
+
+-- ---------------------------------------------------------------------------
 -- Permissões. oncall_reader só recebe views, uma a uma.
 -- ---------------------------------------------------------------------------
 
 GRANT USAGE ON SCHEMA oncall, demo, triage TO oncall_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA oncall, demo, triage TO oncall_app;
 GRANT USAGE ON SCHEMA oncall TO oncall_reader;
-GRANT SELECT ON oncall.v_recent_failures, oncall.v_workflow_health, oncall.v_eval_latest TO oncall_reader;
+GRANT SELECT ON oncall.v_recent_failures, oncall.v_workflow_health, oncall.v_eval_latest, oncall.v_kpis_7d, oncall.v_failures_7d TO oncall_reader;
