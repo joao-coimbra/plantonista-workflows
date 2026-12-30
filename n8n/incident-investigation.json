@@ -118,7 +118,7 @@
       "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
       "typeVersion": 1,
       "position": [
-        560,
+        640,
         260
       ],
       "parameters": {
@@ -137,7 +137,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        660,
+        800,
         0
       ],
       "parameters": {
@@ -171,8 +171,8 @@
       "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
       "typeVersion": 1.4,
       "position": [
-        880,
-        -120
+        1040,
+        -140
       ],
       "parameters": {
         "mode": "load",
@@ -209,7 +209,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1400,
         0
       ],
       "parameters": {
@@ -222,7 +222,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1320,
+        1620,
         0
       ],
       "parameters": {
@@ -256,8 +256,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        1540,
-        -120
+        1860,
+        -140
       ],
       "parameters": {
         "promptType": "define",
@@ -280,8 +280,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
       "position": [
-        1440,
-        120
+        1720,
+        140
       ],
       "parameters": {
         "modelName": "models/gemini-3.5-flash-lite",
@@ -303,8 +303,8 @@
       "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
       "typeVersion": 1.4,
       "position": [
-        1580,
-        120
+        1900,
+        140
       ],
       "parameters": {
         "endpointUrl": "http://n8n:5678/mcp/oncall-ops",
@@ -326,8 +326,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        1720,
-        120
+        2080,
+        140
       ],
       "parameters": {
         "schemaType": "manual",
@@ -340,8 +340,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
-        -120
+        2300,
+        -140
       ],
       "parameters": {
         "jsCode": "// Segunda regra de evidência: toda fonte citada precisa ter sido lida, e uma delas precisa explicar a causa.\nconst MIN_CONFIDENCE = 0.6;\nconst { retrieved, distance_limit, service_id } = $('Check distance').first().json;\nconst { output, intermediateSteps = [] } = $input.first().json;\n\n// O nó MCP põe o nome da conexão na frente: ops_get_execution_error.\nconst calls = intermediateSteps\n  .filter(({ action }) => action?.tool?.startsWith('ops_'))\n  .map(({ action, observation }) => ({\n    tool: action.tool.slice(4),\n    empty: /\"error\"\\s*:\\s*\"(not_found|unavailable)\"/.test(String(observation).replaceAll('\\\\', '')),\n  }));\nconst tools_called = [...new Set(calls.map(({ tool }) => tool))];\n\n// Ferramenta que não trouxe dado e o protocolo do próprio incidente não sustentam nada: saem das fontes.\nconst useless = tools_called.filter((tool) => calls.every((call) => call.tool !== tool || call.empty)).map((tool) => 'tool:' + tool);\nuseless.push($('Investigation requested').first().json.protocol);\nconst evidence = [...new Set(output.evidence.map((source) => source.trim().replace(/^tool:ops_/, 'tool:')))]\n  .filter((source) => !useless.includes(source));\n\n// O Gemini não aceita campo \"texto ou null\" no contrato, então o vazio chega como texto.\nconst prerequisite = /^\\s*(null)?\\s*$/i.test(output.prerequisite ?? '') ? null : output.prerequisite.trim();\n\nconst primary = new Set(retrieved.filter(({ distance }) => distance <= distance_limit).map(({ doc_id }) => doc_id));\nconst known = new Set([...retrieved.map(({ doc_id }) => doc_id), ...tools_called.map((tool) => 'tool:' + tool), ...(service_id ? [service_id] : [])]);\n\nlet reason = null;\nif (evidence.some((source) => !known.has(source))) reason = 'invented_source';\nelse if (!evidence.some((source) => primary.has(source))) reason = 'no_primary_source';\nelse if (output.confidence < MIN_CONFIDENCE) reason = 'low_confidence';\n\nreturn [{ json: {\n  outcome: reason ? 'insufficient_evidence' : 'diagnosed',\n  reason,\n  diagnosis: reason ? null : { ...output, prerequisite, evidence },\n  retrieved,\n  tools_called,\n} }];"
@@ -353,8 +353,8 @@
       "type": "n8n-nodes-base.noOp",
       "typeVersion": 1,
       "position": [
-        1540,
-        320
+        1860,
+        360
       ],
       "parameters": {}
     }

@@ -14,6 +14,8 @@
     "fault": "node scripts/fault.mjs",
     "trigger": "node scripts/trigger.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
+    "check": "npm test && node scripts/validate-delivery.mjs",
+    "build:pdf": "node scripts/build-pdf.mjs",
     "test": "node --test --test-concurrency=1 \"tests/**/*.test.mjs\""
   }
 }

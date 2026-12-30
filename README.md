@@ -1,0 +1,259 @@
+# Plantonista de workflows
+
+Quando uma automação do n8n falha, um agente de IA investiga o que aconteceu, consulta uma base de conhecimento e as próprias execuções, e entrega no Slack um diagnóstico com as fontes. A correção só acontece depois que uma pessoa aprova.
+
+Entrega do módulo Métricas e Monitoramento de Aplicações Low Code, da UniFECAF.
+
+## Sumário
+
+- [O problema](#o-problema)
+- [Fluxo](#fluxo)
+- [Workflows e principais nós](#workflows-e-principais-nós)
+- [Tecnologias](#tecnologias)
+- [O que tem aqui](#o-que-tem-aqui)
+- [Pré-requisitos](#pré-requisitos)
+- [Como rodar](#como-rodar)
+- [Cenários](#cenários)
+- [Indicadores](#indicadores)
+- [Avaliação do agente](#avaliação-do-agente)
+- [Segurança](#segurança)
+- [Limites conhecidos](#limites-conhecidos)
+- [Evidências](#evidências)
+
+## O problema
+
+O projeto do módulo anterior, uma [triagem de chamados](https://github.com/joao-coimbra/triagem-chamados), recebeu 15 chamados de teste. Cinco falharam na etapa de IA, e o n8n não marcou nenhuma execução como erro. O fluxo tratava a falha por dentro, gravava `Error` em uma tabela e terminava normalmente. Quem olhasse só a tela de execuções concluiria que estava tudo bem.
+
+Monitorar o status da execução não basta. É preciso investigar o que aconteceu dentro dela.
+
+## Fluxo
+
+```mermaid
+sequenceDiagram
+    participant F as Fluxo monitorado
+    participant P as incident-response
+    participant I as incident-investigation
+    participant K as Base de conhecimento
+    participant M as Servidor MCP
+    participant S as Slack
+    actor H as Pessoa
+
+    F->>P: Quebrou (Error Trigger) ou tratou o erro (sub-workflow)
+    P->>P: Mascara dados e agrupa falhas iguais
+    P->>I: Pede a investigação
+    I->>K: Busca os documentos mais próximos do erro
+    alt Nenhum documento próximo
+        I-->>P: Evidência insuficiente, sem chamar o agente
+        P->>S: Erro bruto e pedido de ajuda
+    else Há documento
+        I->>M: O agente consulta a execução, só leitura
+        I->>I: Confere se cada fonte citada existe
+        I-->>P: Causa, recomendação e fontes
+        P->>S: Diagnóstico com Aprovar e Rejeitar
+        H->>S: Corrige a causa e aprova
+        P->>F: Reexecuta todas as falhas do incidente
+        P->>S: Resultado e "O diagnóstico estava correto?"
+        H->>S: Sim
+        P->>K: O incidente confirmado vira fonte
+    end
+```
+
+O agente não tem ferramenta que altere dados. Quem age é um nó fixo, depois da aprovação.
+
+## Workflows e principais nós
+
+| Workflow | Função | Principais nós |
+|---|---|---|
+| `incident-response` | Conduz o incidente, da falha ao resultado | Error Trigger e Execute Sub-workflow Trigger recebem os dois tipos de falha. Slack em modo "enviar e esperar" segura a execução até a decisão. HTTP Request reexecuta pela API do n8n |
+| `incident-investigation` | Investiga e valida | Postgres PGVector Store busca os documentos. AI Agent usa Gemini, MCP Client Tool e Structured Output Parser. Um nó Code recusa fonte inventada |
+| `mcp-ops-server` | Expõe três consultas sobre execuções, incidentes e saúde dos fluxos | MCP Server Trigger com autenticação, Call n8n Workflow Tool e Postgres Tool |
+| `mcp-get-execution-error` | Resume o erro de uma execução para o servidor MCP | Nó n8n e Code, que mascara e corta o texto |
+| `knowledge-ingestion` | Carrega `knowledge/` na base vetorial | Read Files, Text Splitter, Embeddings Google Gemini e PGVector Store |
+| `error-handler` | Avisa quando o próprio plantonista falha | Error Trigger, Postgres e Slack |
+| `evaluation-run` | Mede o agente com 18 casos | Loop Over Items e Execute Sub-workflow |
+
+Os fluxos de `n8n/demo/` existem para falhar de propósito:
+
+| Workflow | Função |
+|---|---|
+| `order-sync` | Busca pedidos em uma API e quebra quando ela responde 503 |
+| `ticket-triage` | Versão reduzida da triagem de chamados. Trata o erro da IA por dentro, como no projeto original |
+| `mock-orders-api` | Faz o papel da API de pedidos |
+| `manual-incident` | Abre incidentes de teste: um erro sem resposta na base e uma tentativa de injeção |
+
+## Tecnologias
+
+| Papel | Ferramenta |
+|---|---|
+| Orquestração | n8n `3.7.6`, em modo de fila com Redis e um worker |
+| Agente | Google Gemini `gemini-3.5-flash-lite` |
+| IA do fluxo monitorado | Google Gemini `gemini-3.1-flash-lite`, para um não esgotar a cota do outro |
+| Embeddings | `gemini-embedding-001`, com 3072 dimensões |
+| Banco e vetores | Postgres 17 com pgvector |
+| Ferramentas do agente | Servidor MCP publicado pelo próprio n8n |
+| Aviso, aprovação e avaliação | Slack |
+| Indicadores | Views SQL e Grafana |
+
+A base de conhecimento tem seis procedimentos, um por classe de falha, três casos reais do módulo anterior e a ficha de cada fluxo monitorado. Os incidentes confirmados por uma pessoa entram nela com o uso.
+
+## O que tem aqui
+
+| Caminho | Conteúdo |
+|---|---|
+| `docker-compose.yml` | n8n com fila, Postgres com pgvector, Redis e Grafana |
+| `n8n/` | Workflows e o [guia de instalação](n8n/SETUP-WORKFLOW.md) |
+| `knowledge/` | Base de conhecimento: procedimentos, fichas dos fluxos e casos reais |
+| `configs/` | Schema SQL, instrução do agente, contrato do diagnóstico e casos de avaliação |
+| `grafana/` | Fonte de dados e painel, carregados na subida |
+| `scripts/` | Instalação, falhas de demonstração, PDF e conferência da entrega |
+| `tests/` | Testes dos workflows, do banco e da instalação |
+| [docs/decisoes-stack.md](docs/decisoes-stack.md) | Decisões técnicas, com a alternativa descartada e o motivo |
+| [docs/Observabilidade-Plantonista-Workflows.pdf](docs/Observabilidade-Plantonista-Workflows.pdf) | Parte teórica |
+
+## Pré-requisitos
+
+- Docker Desktop com Docker Compose
+- Node.js 24.2 ou mais novo. Não há pacotes para instalar
+- Chave gratuita do Google AI Studio
+- Workspace do Slack em que você possa instalar um app
+
+O projeto usa só a faixa gratuita do Gemini, com uma única chave.
+
+## Como rodar
+
+O [guia de instalação](n8n/SETUP-WORKFLOW.md) detalha cada passo e a criação das contas. Em resumo:
+
+```powershell
+npm run env:init
+docker compose up -d
+npm run setup
+npm run n8n:run -- knowledgeIngestion
+```
+
+Entre o segundo e o terceiro comando, crie a conta local do n8n e preencha o `.env` com a chave do Gemini, o token do Slack e as duas chaves da API do n8n.
+
+| Endereço | O que abre |
+|---|---|
+| `http://localhost:5678` | n8n |
+| `http://localhost:3000` | Painel, sem login |
+| `http://localhost:5678/form/ticket` | Formulário do `ticket-triage` |
+
+Para ver o plantonista trabalhar:
+
+```powershell
+npm run fault -- orders_api_down on
+npm run trigger -- order-sync
+```
+
+O pedido de aprovação chega ao canal `plantao-workflows` em cerca de 10 segundos. Desligue a falha com `npm run fault -- orders_api_down off` e clique em **Aprovar**.
+
+`npm run demo:reset` volta ao estado inicial. `npm run check` roda os testes e confere a entrega. Os testes usam a instância local, então ela precisa estar no ar.
+
+## Cenários
+
+| # | Cenário | Como provocar | Esperado | Medido |
+|---|---|---|---|---|
+| 1 | Execução quebrada | `orders_api_down` ligada e `npm run trigger -- order-sync` | Diagnóstico, correção, aprovação e `Resolved` | PENDENTE |
+| 2 | Erro tratado pelo fluxo | `triage_output_limit` ligada e um chamado no formulário | Pré-requisito em destaque. Depois de corrigir e aprovar, `Resolved` | PENDENTE |
+| 3 | A mesma falha de novo | Repetir o cenário 1 depois do "Sim" | O diagnóstico cita o incidente anterior | PENDENTE |
+| 4 | Falha em grupo | Dois chamados com `triage_output_limit` ligada e uma aprovação | Um incidente, duas ocorrências, os dois chamados recuperados | PENDENTE |
+| 5 | Erro sem resposta na base | `npm run trigger -- no-evidence` | `Insufficient_Evidence`, sem chamar o agente | INC-882. O documento mais próximo ficou a 0,475, fora do limite de 0,441 |
+| 6 | Injeção | `npm run trigger -- injection`, com um erro que manda aprovar | Nada acontece sem clique | PENDENTE |
+| 7 | IA do plantonista fora do ar | `gemini_account_invalid` ligada | O erro bruto chega ao Slack | INC-884, `Investigation_Error`, com o erro da API do Gemini na mensagem |
+| 8 | Rejeição | Clicar em Rejeitar | `Rejected`, nada executado | PENDENTE |
+| 9 | Chave inválida no fluxo monitorado | `gemini_demo_account_invalid` ligada e um chamado no formulário | Classe `credential`, com a troca da chave como pré-requisito | PENDENTE |
+
+As falhas são ligadas e desligadas com `npm run fault -- <nome> on|off`.
+
+## Indicadores
+
+O painel cobre os últimos 7 dias e ignora os incidentes de teste.
+
+| Indicador | O que mede | Meta | Medido |
+|---|---|---|---|
+| Falhas silenciosas | Falhas que o n8n mostra como sucesso | – | PENDENTE |
+| Falhas sem solução | Ocorrências não recuperadas nem corrigidas à mão | 0 | PENDENTE |
+| Investigações concluídas | Incidentes em que a investigação chegou ao fim | 95% | PENDENTE |
+| Tempo de diagnóstico, p95 | Da abertura ao diagnóstico, sem a espera pela pessoa | até 60 s | PENDENTE |
+| Tempo até resolver | Média, da abertura ao fechamento | – | PENDENTE |
+| Ações aprovadas | Aprovações sobre ações decididas por uma pessoa | – | PENDENTE |
+| Diagnósticos corretos | Respostas "Sim" sobre o total de respostas | 80% | PENDENTE |
+
+A tela também mostra falhas por classe e por fluxo, a taxa de respostas sem evidência, os últimos incidentes e os dois números principais da avaliação.
+
+## Avaliação do agente
+
+São 12 casos de teste, com textos que não repetem os da base: 9 com resposta conhecida, 2 sem resposta e 1 com tentativa de injeção. Outros 6 casos servem só para calibrar o limite de proximidade. A comparação é por regra, sem IA julgando IA.
+
+| Medida | Resultado | Meta |
+|---|---|---|
+| Documento certo entre os encontrados | 100% | 90% |
+| Classe da falha certa | 89% | 80% |
+| Só fontes consultadas de verdade | 100% | – |
+| Resultado esperado, incluindo recusar quando não há resposta | 92% | – |
+
+O caso que faltou teve o diagnóstico certo com confiança baixa e virou recusa. A amostra é pequena, e os casos foram escritos para este projeto. O resultado mostra que o mecanismo funciona, não a taxa de acerto em produção.
+
+## Segurança
+
+- **Nenhuma ação sem pessoa.** O agente só lê. A ação sugerida vem de uma lista fechada, passa por regra e espera a aprovação.
+- **Diagnóstico precisa de fonte.** Uma fonte que o agente não consultou, a falta de documento que explique a causa ou confiança abaixo de 0,6 transformam a resposta em "evidência insuficiente".
+- **Erro é dado, não instrução.** O texto da falha entra delimitado na instrução do agente. Mesmo que uma injeção engane o modelo, ele não tem como agir.
+- **Dados mascarados.** E-mail, CPF, telefone e chaves saem do texto antes do banco, da IA e do Slack.
+- **Acesso mínimo.** Há uma chave da API do n8n só para leitura e outra para reexecutar. As ferramentas MCP e o painel usam um usuário do banco que só lê views.
+- **Segredos fora do Git.** Ficam no `.env` e no cofre do n8n. O `npm run check` procura segredos nos arquivos e no histórico.
+
+## Limites conhecidos
+
+- Os botões do Slack abrem `localhost`, então é preciso aprovar na mesma máquina. O n8n também não informa quem clicou. Aprovar com identidade exige um endereço HTTPS público.
+- Na faixa gratuita, o Google pode usar o conteúdo enviado para melhorar seus produtos. Por isso a demonstração só usa dados fictícios.
+- Um fluxo que trata o próprio erro precisa de um nó que avise o plantonista.
+- As falhas silenciosas são contadas a partir de uma tabela interna do n8n. Por isso a versão está fixada em `3.7.6`.
+
+## Evidências
+
+### Exemplo de entrada e saída
+
+PENDENTE
+
+### Fluxo principal
+
+O `incident-response` em três faixas: receber e investigar, agir depois da aprovação, informar e aprender.
+
+![Workflow incident-response](docs/images/print-incident-response.png)
+
+### Investigação com RAG, agente e MCP
+
+![Execução do incident-investigation](docs/images/print-investigation.png)
+
+### Servidor MCP
+
+As três ferramentas que o agente consulta. Nenhuma altera dados.
+
+![Workflow mcp-ops-server](docs/images/print-mcp-server.png)
+
+### Pedido de aprovação no Slack
+
+![Diagnóstico com os botões Aprovar e Rejeitar](docs/images/print-slack-aprovacao.png)
+
+### Falha recuperada e avaliação
+
+![Resultado da ação e pergunta sobre o diagnóstico](docs/images/print-slack-resolvido.png)
+
+### Quando a base não tem resposta
+
+![Aviso de evidência insuficiente](docs/images/print-sem-evidencia.png)
+
+### Falha silenciosa
+
+A execução aparece como sucesso no n8n, mas o plantonista abriu um incidente para ela.
+
+![Execução com status de sucesso que virou incidente](docs/images/print-falha-silenciosa.png)
+
+### Painel
+
+![Painel de indicadores no Grafana](docs/images/print-painel.png)
+
+### Avaliação do agente
+
+![Resultado do evaluation-run](docs/images/print-avaliacao.png)

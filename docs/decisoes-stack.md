@@ -1,5 +1,55 @@
 # Decisões de stack
 
+## Desenho
+
+### Por evento, com a ação em nó fixo
+
+**Contexto.** O plantonista precisa saber da falha, investigar e, com autorização, corrigir.
+
+**Alternativas descartadas.** Uma varredura periódica das execuções não exigiria mudança nos fluxos monitorados, mas atrasa o diagnóstico e pede controle de duplicatas. Um agente com ferramentas de ação teria menos nós, mas a segurança dependeria de o modelo obedecer à instrução.
+
+**Por que ficou assim.** O diagnóstico sai segundos depois da falha, e o agente não tem como agir, mesmo enganado. O custo é um nó de aviso em cada fluxo que trata o próprio erro.
+
+### Uma chave gratuita e dois modelos
+
+**Contexto.** O fluxo monitorado e quem o monitora usam IA. Se dividissem a cota, a falha por falta de cota calaria também quem deveria explicá-la.
+
+**Alternativa descartada.** Um modelo gratuito para construir e um pago para gravar, como no módulo anterior.
+
+**Por que ficou assim.** A cota gratuita do Gemini é contada por projeto e por modelo. O agente usa `gemini-3.5-flash-lite`, e o `ticket-triage` usa `gemini-3.1-flash-lite`, com a mesma chave em duas credenciais. O `gemini-2.5-flash` do módulo anterior foi descontinuado em 1º de dezembro de 2026.
+
+### Um servidor MCP próprio, só de leitura
+
+**Contexto.** O agente precisa consultar a execução que falhou e o histórico do fluxo.
+
+**Alternativa descartada.** Ligar as ferramentas direto no agente. Funcionaria, mas só serviria a ele.
+
+**Por que ficou assim.** O mesmo servidor atende o agente e qualquer outro cliente MCP com o token. As três ferramentas devolvem um resumo mascarado, e nenhuma escreve.
+
+### Duas conferências de evidência
+
+**Contexto.** Um diagnóstico errado com aparência de certo é pior que nenhum, porque a pessoa aprova confiando nele.
+
+**Alternativa descartada.** Pedir na instrução que o agente não invente. Ajuda, mas não garante.
+
+**Por que ficou assim.** Antes do agente, uma regra compara a distância dos documentos com um limite e encerra se nenhum servir. Depois dele, outra confere se cada fonte citada foi mesmo recuperada ou consultada. As duas são código, não IA.
+
+### Base vetorial no mesmo Postgres, sem índice
+
+**Contexto.** A base tem menos de 200 trechos, com vetores de 3072 dimensões.
+
+**Alternativa descartada.** Um banco vetorial separado, ou vetores menores para caber no índice do pgvector, que aceita até 2.000 dimensões no tipo `vector`.
+
+**Por que ficou assim.** Nesse tamanho, a busca exata é imediata e não perde resultado. Fica um serviço a menos para instalar. A imagem é a oficial do pgvector, porque a `ankane/pgvector`, usada na aula, parou na versão 0.5.1.
+
+### Avaliação própria em vez da nativa do n8n
+
+**Contexto.** O trabalho precisa mostrar quanto o agente acerta.
+
+**Alternativa descartada.** A avaliação do n8n, que na versão gratuita vale para um único workflow e exige registrar a instância.
+
+**Por que ficou assim.** Um workflow roda os casos e grava cada resultado no banco. O painel lê esses números, e qualquer pessoa repete a medição com um comando.
+
 ## Verificações iniciais
 
 Cinco partes do desenho dependiam de comportamento do n8n que a documentação não garante. Cada uma foi testada na instância local, em n8n 3.7.6, antes de virar workflow. Os fluxos de teste foram descartados, e o que ficou é o resultado.

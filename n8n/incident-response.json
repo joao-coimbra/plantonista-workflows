@@ -506,8 +506,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
-        -180
+        0,
+        780
       ],
       "parameters": {
         "jsCode": "// Sem resposta no prazo, o nó do Slack devolve a própria entrada, sem o campo data.\nconst { data } = $input.first().json;\nconst { incident_id, protocol, status } = $('Decide route').first().json;\nconst decision = !data ? 'expired' : data.approved === true ? 'approved' : 'rejected';\n\nreturn [{ json: { incident_id, protocol, status, decision } }];"
@@ -519,8 +519,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2420,
-        -180
+        220,
+        780
       ],
       "parameters": {
         "conditions": {
@@ -553,8 +553,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        2640,
-        -300
+        440,
+        660
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -578,8 +578,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2860,
-        -300
+        660,
+        660
       ],
       "parameters": {
         "conditions": {
@@ -612,8 +612,8 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        3080,
-        -400
+        880,
+        560
       ],
       "parameters": {
         "batchSize": 1,
@@ -626,8 +626,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        3300,
-        -300
+        1100,
+        660
       ],
       "parameters": {
         "conditions": {
@@ -660,8 +660,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        3520,
-        -400
+        1320,
+        560
       ],
       "parameters": {
         "method": "POST",
@@ -690,8 +690,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        3520,
-        -200
+        1320,
+        760
       ],
       "parameters": {
         "workflowId": {
@@ -734,8 +734,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3740,
-        -300
+        1540,
+        660
       ],
       "parameters": {
         "jsCode": "// Só um status de sucesso conta. Erro, recusa e tempo esgotado chegam aqui sem ele.\nconst { occurrence_id } = $('One at a time').first().json;\nconst { status } = $input.first().json;\n\nreturn [{ json: { occurrence_id, outcome: ['success', 'Triaged'].includes(status) ? 'recovered' : 'failed' } }];"
@@ -747,8 +747,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        3960,
-        -300
+        1760,
+        660
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -770,8 +770,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        3300,
-        -520
+        1100,
+        440
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -794,8 +794,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        2640,
-        -60
+        440,
+        900
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -818,8 +818,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4180,
-        -180
+        0,
+        1320
       ],
       "parameters": {
         "jsCode": "const result = $input.first().json;\nconst { protocol, status: asked, decision } = $('Read decision').first().json;\nconst { detail } = $('Decide route').first().json;\nconst failure = $('Normalize failure').first().json;\nconst approved = asked === 'Awaiting_Approval' && decision === 'approved';\n\nconst plain = (text) => [{ json: { text, ask: false } }];\nconst closed = 'o ' + protocol + ' já estava encerrado. Nada foi executado.';\nif (approved && !result.pending) return plain('Aprovação ignorada: ' + closed);\n// Venceu e já tinha sido fechado por uma falha mais nova, que abriu o próprio aviso.\nif (!approved && !result.moved) return decision === 'expired' ? [] : plain('Resposta ignorada: ' + closed);\n\n// O Slack recusa bloco com mais de 3.000 caracteres. O corte é por campo, para o fim da mensagem nunca sumir.\nconst clip = (text, max) => {\n  const safe = String(text ?? '').trim().replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n  return safe.length <= max ? safe : safe.slice(0, max - 1).replace(/&[a-z]*$/, '') + '…';\n};\nconst list = (values) => {\n  const shown = values.slice(0, 10).map((value) => clip(value, 20));\n  if (values.length > shown.length) return shown.join(', ') + ' e mais ' + (values.length - shown.length);\n  return shown.length > 1 ? shown.slice(0, -1).join(', ') + ' e ' + shown.at(-1) : shown[0];\n};\nconst plural = (values, one, many) => (values.length === 1 ? one : many) + ' ' + list(values);\n\nconst header = (icon, label) => [icon + ' ' + protocol, clip(failure.workflow_name, 80), label].join(' · ');\nconst recovered = (count) => (count === 0 ? 'Nenhuma ocorrência recuperada.' : count === 1 ? '1 ocorrência recuperada.' : count + ' ocorrências recuperadas.');\n\nlet summary;\nif (approved && !result.pending.length) summary = header('✅', 'resolvido') + '\\n' + recovered(result.recovered);\nelse if (approved) {\n  const refs = result.pending.map(({ execution_id, input_ref }) => (failure.source === 'handled' ? input_ref : execution_id));\n  const pending = failure.source === 'handled' ? plural(refs, 'chamado', 'chamados') : plural(refs, 'execução', 'execuções');\n  summary = header('❌', 'ação falhou') + '\\n' + recovered(result.recovered) + ' Pendentes: ' + pending + '.';\n} else if (decision === 'expired') return plain(header('⌛', 'prazo vencido') + '\\nNinguém respondeu a tempo. Nada foi executado.');\nelse if (decision === 'rejected') summary = header('🚫', 'rejeitado') + '\\nNada foi executado.';\nelse summary = header('✅', 'resolvido') + '\\nCorrigido à mão.';\n\nreturn [{ json: { text: [summary, 'Diagnóstico: ' + clip(detail.probable_cause, 500), 'O diagnóstico estava correto?'].join('\\n\\n'), ask: true } }];"
@@ -831,8 +831,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        4400,
-        -180
+        220,
+        1320
       ],
       "parameters": {
         "conditions": {
@@ -865,8 +865,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        4620,
-        -280
+        440,
+        1220
       ],
       "parameters": {
         "authentication": "accessToken",
@@ -913,8 +913,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.7,
       "position": [
-        4620,
-        -80
+        440,
+        1420
       ],
       "parameters": {
         "authentication": "accessToken",
@@ -948,8 +948,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4840,
-        -280
+        660,
+        1220
       ],
       "parameters": {
         "jsCode": "// Sem resposta em 24 horas, a avaliação fica vazia.\nconst { data } = $input.first().json;\nif (!data) return [];\n\nreturn [{ json: { incident_id: $('Read decision').first().json.incident_id, feedback: data.approved === true ? 'correct' : 'incorrect' } }];"
@@ -961,8 +961,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        5060,
-        -280
+        880,
+        1220
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -984,8 +984,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        5280,
-        -280
+        1100,
+        1220
       ],
       "parameters": {
         "jsCode": "// Só diagnóstico confirmado por uma pessoa entra na base. Caso de teste, nunca.\nconst incident = $input.first().json;\nif (incident.feedback !== 'correct' || incident.is_test) return [];\n\n// O texto inteiro cabe em um trecho de 1.500 caracteres.\nconst cut = (text, max) => (String(text ?? '').length <= max ? String(text ?? '') : String(text).slice(0, max - 1) + '…');\nconst RESULTS = { recovered: 'recuperado depois da ação aprovada', manual: 'corrigido à mão', failed: 'a ação aprovada não recuperou todas as ocorrências' };\nconst { protocol, fingerprint, failure_class } = incident;\nconst workflow = cut(incident.workflow_name, 80);\nconst title = 'Incidente ' + protocol + ': ' + workflow + ', nó ' + cut(incident.failed_node ?? 'não informado', 80);\n\nreturn [{ json: {\n  doc_id: protocol, kind: 'incident', tier: 'incident', title, workflow, fingerprint,\n  text: [\n    '# ' + title,\n    'Erro: ' + cut(incident.error_message, 350),\n    'Classe: ' + failure_class,\n    'Causa confirmada: ' + cut(incident.probable_cause, 350),\n    'Recomendação: ' + cut(incident.recommendation, 350),\n    'Resultado: ' + (RESULTS[incident.action_result] ?? 'ação rejeitada pela pessoa'),\n  ].join('\\n'),\n} }];"
@@ -997,8 +997,8 @@
       "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
       "typeVersion": 1.4,
       "position": [
-        5500,
-        -280
+        1320,
+        1220
       ],
       "parameters": {
         "mode": "insert",
@@ -1023,8 +1023,8 @@
       "type": "@n8n/n8n-nodes-langchain.embeddingsGoogleGemini",
       "typeVersion": 1,
       "position": [
-        5440,
-        -60
+        1260,
+        1440
       ],
       "parameters": {
         "modelName": "models/gemini-embedding-001"
@@ -1042,8 +1042,8 @@
       "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
       "typeVersion": 1.1,
       "position": [
-        5600,
-        -60
+        1420,
+        1440
       ],
       "parameters": {
         "dataType": "json",
@@ -1088,8 +1088,8 @@
       "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
       "typeVersion": 1,
       "position": [
-        5600,
-        140
+        1420,
+        1640
       ],
       "parameters": {
         "chunkSize": 1500,
@@ -1103,8 +1103,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        5820,
-        -280
+        1640,
+        1220
       ],
       "parameters": {
         "operation": "executeQuery",
@@ -1120,6 +1120,54 @@
         }
       },
       "executeOnce": true
+    },
+    {
+      "id": "1-receber-agrupar-e-investigar",
+      "name": "1. Receber, agrupar e investigar",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -400
+      ],
+      "parameters": {
+        "content": "# 1. Receber, agrupar e investigar",
+        "width": 2300,
+        "height": 640,
+        "color": 7
+      }
+    },
+    {
+      "id": "2-agir-so-depois-da-aprovacao",
+      "name": "2. Agir só depois da aprovação",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        300
+      ],
+      "parameters": {
+        "content": "# 2. Agir só depois da aprovação",
+        "width": 2300,
+        "height": 720,
+        "color": 4
+      }
+    },
+    {
+      "id": "3-informar-ouvir-a-pessoa-e-aprender",
+      "name": "3. Informar, ouvir a pessoa e aprender",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        1080
+      ],
+      "parameters": {
+        "content": "# 3. Informar, ouvir a pessoa e aprender",
+        "width": 2300,
+        "height": 680,
+        "color": 5
+      }
     }
   ],
   "connections": {
