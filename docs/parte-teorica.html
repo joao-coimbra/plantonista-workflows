@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Observabilidade inteligente: um plantonista de workflows com RAG, MCP e agentes de IA</title>
+<meta name="author" content="João Henrique Benatti Coimbra">
+<style>
+@page {
+  size: A4;
+  margin: 3cm 2cm 2cm 3cm;
+  @top-right { content: counter(page); font: 10pt Arial, sans-serif; }
+}
+/* Capa, resumo e sumário são contados, mas não numerados. */
+@page pre { @top-right { content: none; } }
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 12pt/1.5 Arial, Helvetica, sans-serif; color: #000; text-align: justify; hyphens: auto; }
+p { margin: 0; text-indent: 1.25cm; orphans: 3; widows: 3; }
+h1, h2 { font-size: 12pt; font-weight: bold; text-align: left; break-after: avoid; }
+h1 { text-transform: uppercase; margin: 0 0 1.5em; break-before: page; }
+h2 { margin: 1.5em 0 0.6em; }
+section.pre { page: pre; break-after: page; }
+section.pre h1 { break-before: auto; text-align: center; }
+
+.capa { height: 24cm; display: flex; flex-direction: column; text-align: center; text-transform: uppercase; }
+.capa p, .resumo p { text-indent: 0; }
+.capa .instituicao { font-weight: bold; }
+.capa .autor { margin-top: 4cm; }
+.capa .titulo { margin: auto 0; font-weight: bold; font-size: 14pt; }
+.capa .subtitulo { margin-top: 0.8em; font-weight: normal; font-size: 12pt; }
+.palavras-chave { margin-top: 1em; }
+
+#sumario { list-style: none; margin: 0; padding: 0; }
+#sumario li { display: flex; align-items: baseline; gap: 0.4em; margin-bottom: 0.45em; }
+#sumario .nivel-1 { text-transform: uppercase; }
+#sumario .nivel-2 { padding-left: 1.6em; }
+#sumario .pontos { flex: 1; border-bottom: 1px dotted #000; transform: translateY(-0.25em); }
+
+figure { margin: 1.4em 0; break-inside: avoid; }
+figcaption, .fonte { font-size: 10pt; line-height: 1.2; text-align: center; text-indent: 0; }
+figcaption { margin-bottom: 0.5em; }
+.fonte { margin-top: 0.4em; }
+figure img { display: block; width: 100%; max-height: 17cm; object-fit: contain; border: 1px solid #999; }
+figure svg { display: block; width: 100%; height: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 10pt; line-height: 1.25; hyphens: none; }
+th, td { border: 1px solid #000; padding: 0.4em 0.5em; text-align: left; vertical-align: top; }
+th { background: #efefef; }
+code { font: 10.5pt "Courier New", Courier, monospace; hyphens: none; }
+td code { font-size: 9.5pt; }
+h1.referencias { text-align: center; }
+.referencias p { text-indent: 0; text-align: left; margin-bottom: 1em; line-height: 1.2; hyphens: none; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+
+<section class="pre capa">
+  <p class="instituicao">Graduação Tecnológica em Inteligência Artificial e Automação Digital</p>
+  <p>Métricas e Monitoramento de Aplicações Low Code</p>
+  <p class="autor">João Henrique Benatti Coimbra</p>
+  <div class="titulo">
+    <p>Observabilidade inteligente</p>
+    <p class="subtitulo">Um plantonista de workflows com RAG, MCP e agentes de IA</p>
+  </div>
+  <p>2026</p>
+</section>
+
+<section class="pre resumo">
+<h1 class="pre">Resumo</h1>
+<p>Este trabalho apresenta um sistema de plantão para automações construídas no n8n. Quando um fluxo falha, um agente de inteligência artificial investiga a ocorrência, consulta uma base de conhecimento por recuperação semântica e as próprias execuções por ferramentas do Model Context Protocol, e entrega no Slack um diagnóstico com fontes. A correção só é executada depois da aprovação de uma pessoa. O ponto de partida é um problema observado em um projeto anterior: cinco de quinze chamados falharam na etapa de IA sem que a plataforma registrasse um único erro. O texto discute a arquitetura, a contribuição da recuperação aumentada e do protocolo, as atividades confiadas à IA e os controles que limitam seus erros. Em doze casos de teste, o documento esperado foi encontrado em todos os que tinham resposta, e o resultado previsto ocorreu em onze. O trabalho conclui que o valor da solução está menos em gerar respostas e mais em saber quando não responder e quando pedir uma decisão humana.</p>
+<p class="palavras-chave"><b>Palavras-chave:</b> observabilidade; low-code; n8n; recuperação aumentada; Model Context Protocol; supervisão humana.</p>
+</section>
+
+<section class="pre">
+<h1 class="pre">Sumário</h1>
+<ol id="sumario"></ol>
+</section>
+
+<h1>1 Introdução</h1>
+<p>Plataformas low-code reduziram o custo de criar automações. O custo de mantê-las continua. Cada fluxo novo depende de serviços externos, credenciais, cotas e formatos de dados que mudam sem aviso, e uma falha pode ficar dias sem ser notada quando ninguém a procura.</p>
+<p>O desafio proposto no módulo descreve uma empresa nessa situação: as informações sobre falhas estão espalhadas entre documentos, registros de execução e serviços externos, e a análise depende de especialistas. Este trabalho responde com um sistema que faz a primeira investigação sozinho e entrega à equipe um diagnóstico que pode ser conferido.</p>
+<p>O protótipo foi construído no n8n e funciona por completo em um computador local, com Docker e serviços gratuitos. Este documento apresenta o problema, a arquitetura, o papel da recuperação aumentada e do Model Context Protocol, o uso da inteligência artificial, os cuidados de confiabilidade e segurança, os resultados medidos e a evolução possível para um ambiente real.</p>
+
+<h1>2 Contextualização do desafio</h1>
+<h2>2.1 O problema observado</h2>
+<p>O projeto do módulo anterior foi uma triagem de chamados de suporte, em que a IA classificava cada solicitação. Nos testes, cinco dos quinze chamados falharam na etapa de IA. Três respostas foram cortadas pelo limite de tokens, uma esbarrou na cota gratuita e uma usou uma chave inválida, colocada de propósito.</p>
+<p>O fluxo tratava essas falhas: gravava o chamado com o status <code>Error</code> e encerrava normalmente. Era uma boa prática de desenvolvimento, mas teve um efeito indesejado. Na tela de execuções do n8n, nenhuma das cinco aparecia como erro. Quem monitorasse apenas o status concluiria que o sistema estava saudável, enquanto um terço dos chamados ficava sem atendimento.</p>
+<p>Este trabalho chama esse caso de falha silenciosa: a que aconteceu, mas não consta como erro na plataforma. Ela mostra que acompanhar o status de uma execução não basta. É preciso investigar o que ocorreu dentro dela.</p>
+
+<h2>2.2 Por que integrar dados, IA e automação</h2>
+<p>Investigar uma falha exige juntar três tipos de informação. O registro da execução diz o que quebrou. A documentação interna diz o que aquele erro costuma significar. O histórico diz se já aconteceu e o que resolveu. Cada fonte isolada é insuficiente, e reuni-las à mão é o que torna a análise lenta.</p>
+<p>A automação resolve a coleta, porque reage no momento da falha. A IA resolve a interpretação, porque relaciona uma mensagem técnica a um procedimento escrito com outras palavras. Os dados dão o limite: sem uma fonte que sustente a conclusão, o texto gerado é apenas uma suposição bem escrita. O projeto foi desenhado a partir dessa divisão de papéis.</p>
+
+<h1>3 Arquitetura da solução</h1>
+<h2>3.1 Visão geral</h2>
+<p>A solução tem sete workflows próprios e quatro de demonstração, usados para provocar as falhas. O principal, <code>incident-response</code>, conduz o incidente do início ao fim. Ele recebe falhas por dois caminhos. Quando um fluxo quebra, o Error Trigger do n8n o aciona (N8N, 2026b). Quando um fluxo trata o próprio erro, ele mesmo avisa, por uma chamada de sub-workflow. É esse segundo caminho que torna visíveis as falhas silenciosas.</p>
+
+<figure>
+<figcaption><b>Figura 1</b> - Componentes da solução e caminho de um incidente</figcaption>
+<svg viewBox="0 0 720 372" xmlns="http://www.w3.org/2000/svg" font-family="Arial, sans-serif" font-size="11" text-anchor="middle">
+  <defs><marker id="seta" markerWidth="9" markerHeight="9" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z"/></marker></defs>
+  <g fill="none" stroke="#000">
+    <rect x="10" y="30" width="150" height="50"/><rect x="10" y="110" width="150" height="50"/>
+    <rect x="270" y="60" width="180" height="70" stroke-width="2"/>
+    <rect x="550" y="70" width="160" height="50"/>
+    <rect x="270" y="200" width="180" height="60" stroke-width="2"/>
+    <rect x="30" y="205" width="160" height="50"/><rect x="550" y="205" width="160" height="50"/>
+    <rect x="270" y="312" width="180" height="50"/><rect x="550" y="312" width="160" height="50"/>
+  </g>
+  <text x="85" y="52">order-sync</text><text x="85" y="68" font-size="9">quebra quando a API cai</text>
+  <text x="85" y="132">ticket-triage</text><text x="85" y="148" font-size="9">trata o erro por dentro</text>
+  <text x="360" y="90" font-weight="bold">incident-response</text><text x="360" y="107" font-size="9">agrupa, decide por regra, age e registra</text>
+  <text x="630" y="92">Slack</text><text x="630" y="108" font-size="9">aprovação e avaliação humana</text>
+  <text x="360" y="226" font-weight="bold">incident-investigation</text><text x="360" y="243" font-size="9">busca, agente e conferência das fontes</text>
+  <text x="110" y="227">Base de conhecimento</text><text x="110" y="243" font-size="9">Postgres com pgvector</text>
+  <text x="630" y="227">Servidor MCP</text><text x="630" y="243" font-size="9">três ferramentas de leitura</text>
+  <text x="360" y="334">Postgres</text><text x="360" y="350" font-size="9">incidentes, ocorrências e linha do tempo</text>
+  <text x="630" y="334">Grafana</text><text x="630" y="350" font-size="9">indicadores dos últimos 7 dias</text>
+  <g stroke="#000" fill="none" marker-end="url(#seta)">
+    <path d="M160,55 L268,82"/><path d="M160,135 L268,110"/>
+    <path d="M450,86 L548,86"/><path d="M550,106 L452,106"/>
+    <path d="M345,130 L345,198"/><path d="M375,200 L375,132"/>
+    <path d="M270,230 L192,230"/><path d="M450,230 L548,230"/>
+    <path d="M450,337 L548,337"/>
+    <path d="M270,120 L225,120 L225,337 L268,337"/>
+  </g>
+  <text x="205" y="58" font-size="9">Error Trigger</text><text x="212" y="140" font-size="9">sub-workflow</text>
+  <text x="500" y="80" font-size="9">diagnóstico</text><text x="500" y="120" font-size="9">decisão</text>
+  <text x="318" y="168" font-size="9">falha</text><text x="410" y="168" font-size="9">diagnóstico</text>
+</svg>
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+
+<p>O n8n roda em modo de fila: uma instância principal recebe os eventos, o Redis os enfileira e um processo separado executa os fluxos (N8N, 2026a). O Postgres guarda os dados do próprio n8n, os incidentes e os vetores da base de conhecimento, em áreas separadas. O Grafana lê apenas as tabelas de indicadores.</p>
+
+<h2>3.2 Fontes de dados</h2>
+<p>O Quadro 1 resume o que cada fonte acrescenta à investigação.</p>
+<figure>
+<figcaption><b>Quadro 1</b> - Fontes consultadas em uma investigação</figcaption>
+<table>
+<tr><th style="width:27%">Fonte</th><th style="width:43%">Conteúdo</th><th>Como é consultada</th></tr>
+<tr><td>Procedimentos</td><td>Seis textos curtos, um por classe de falha: sintoma, causa, verificação e correção</td><td>Busca semântica</td></tr>
+<tr><td>Histórico</td><td>Os casos reais do módulo anterior</td><td>Busca semântica</td></tr>
+<tr><td>Incidentes confirmados</td><td>Diagnósticos que uma pessoa marcou como corretos</td><td>Busca semântica</td></tr>
+<tr><td>Fichas dos fluxos</td><td>Função, dependências e contrato de cada fluxo monitorado</td><td>Consulta pelo nome</td></tr>
+<tr><td>Execuções do n8n</td><td>Nó que falhou, mensagem, duração e saúde do fluxo</td><td>Ferramentas MCP</td></tr>
+</table>
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+
+<h2>3.3 O caminho de um incidente</h2>
+<p>A falha recebida passa por uma função que remove e-mails, documentos, telefones e chaves. Depois, o sistema calcula uma impressão digital a partir do fluxo, do nó e da mensagem, sem os números. Duas falhas com a mesma impressão digital são o mesmo problema: a segunda entra no incidente já aberto, sem nova consulta à IA e sem outra mensagem.</p>
+<p>Um incidente novo segue para a investigação e volta com um diagnóstico ou com a informação de que não há evidência suficiente. Uma regra, e não a IA, escolhe o próximo passo. Se a ação sugerida é permitida, o Slack recebe o diagnóstico com os botões Aprovar e Rejeitar, e o fluxo espera. Com a aprovação, um nó fixo reexecuta todas as falhas daquele incidente e informa quantas foram recuperadas. Por fim, o sistema pergunta se o diagnóstico estava correto.</p>
+<figure>
+<figcaption><b>Figura 2</b> - Workflow <code>incident-response</code> no n8n</figcaption>
+<img src="images/print-incident-response.png" alt="Workflow incident-response no editor do n8n">
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+
+<h1>4 Aplicação de RAG e MCP</h1>
+<h2>4.1 Embeddings e base vetorial</h2>
+<p>A geração aumentada por recuperação, ou RAG, combina um modelo gerador com uma memória externa consultada no momento da resposta (LEWIS et al., 2020). Em uma investigação, isso permite que o modelo responda com o procedimento da equipe, e não com o que aprendeu em textos genéricos. Também permite atualizar o conhecimento trocando um arquivo, sem treinar nada.</p>
+<p>Cada documento é dividido em trechos de até 1.500 caracteres, e cada trecho vira um vetor de 3.072 números pelo modelo <code>gemini-embedding-001</code>. Textos de sentido parecido ficam próximos, mesmo com palavras diferentes. A mensagem de erro passa pelo mesmo modelo, e o banco devolve os trechos mais próximos dela.</p>
+<p>Os vetores ficam no Postgres, com a extensão pgvector. Sem índice, ela faz a busca exata, com revocação perfeita, e o índice do tipo <code>vector</code> aceita até 2.000 dimensões (PGVECTOR, 2026). Como a base tem poucas dezenas de trechos, a busca exata é imediata, e o índice não faria falta.</p>
+
+<h2>4.2 O limite entre achar e não achar</h2>
+<p>Uma busca por proximidade sempre devolve alguma coisa. Se a base só fala de APIs e credenciais, um erro de conversão de vídeo também recebe três documentos, apenas mais distantes. Sem um limite, o agente receberia material irrelevante com aparência de resposta.</p>
+<p>O limite foi calibrado com seis casos separados dos testes. O caso com resposta mais distante ficou a 0,441, e o sem resposta mais próximo, a 0,439. As faixas se encostam, então nenhum valor separa os dois grupos sozinho. A solução aceita a pior busca que ainda tem resposta e deixa a separação final para a conferência feita depois do agente, descrita na seção 5.2.</p>
+
+<h2>4.3 O protocolo MCP</h2>
+<p>O Model Context Protocol é um protocolo aberto que padroniza a ligação entre aplicações com modelos de linguagem e as fontes e ferramentas de que elas precisam (MODEL CONTEXT PROTOCOL, 2026a). O projeto o usa nas duas pontas. O n8n publica um servidor MCP com três ferramentas (N8N, 2026c), e o agente as consome como cliente: detalhes de uma execução, falhas recentes de um fluxo e saúde de um fluxo nos últimos sete dias.</p>
+<p>As ferramentas poderiam ter sido ligadas diretamente ao agente. O protocolo traz dois ganhos. O mesmo servidor atende qualquer outro cliente autorizado, como um assistente no computador de quem mantém os fluxos. E o conjunto do que a IA pode fazer fica declarado em um só lugar, fácil de auditar. Nenhuma das três ferramentas altera dados.</p>
+<p>RAG e MCP se completam. O primeiro traz o conhecimento estável, que alguém escreveu. O segundo traz o fato do momento, que só o sistema conhece.</p>
+
+<h1>5 Uso da inteligência artificial</h1>
+<h2>5.1 Atividades realizadas</h2>
+<p>O agente usa o modelo <code>gemini-3.5-flash-lite</code>, na faixa gratuita. Ele recebe o erro, os documentos próximos e a ficha do fluxo, decide quais ferramentas consultar e devolve um diagnóstico em formato fixo. O Quadro 2 separa o que a IA faz do que ficou com regras e pessoas.</p>
+<figure>
+<figcaption><b>Quadro 2</b> - Divisão de responsabilidades</figcaption>
+<table>
+<tr><th style="width:33%">Inteligência artificial</th><th style="width:34%">Regras no fluxo</th><th>Pessoas</th></tr>
+<tr><td>Classificar a falha em sete classes</td><td>Agrupar falhas iguais</td><td>Corrigir a causa</td></tr>
+<tr><td>Explicar a causa provável</td><td>Conferir as fontes citadas</td><td>Aprovar ou rejeitar a ação</td></tr>
+<tr><td>Recomendar a correção e dizer o que fazer antes dela</td><td>Decidir se a ação sugerida é permitida</td><td>Dizer se o diagnóstico estava certo</td></tr>
+<tr><td>Sugerir uma ação de uma lista fechada</td><td>Executar a ação aprovada</td><td>Escrever procedimentos novos</td></tr>
+</table>
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+
+<h2>5.2 A conferência do diagnóstico</h2>
+<p>Um diagnóstico errado com aparência de certo é pior do que nenhum, porque a pessoa aprova confiando nele. Por isso o texto do agente passa por uma conferência em código. Cada fonte citada precisa ter sido recuperada na busca ou consultada de verdade. Ao menos uma delas precisa ser um documento que explique a causa. A confiança declarada precisa chegar a 0,6. Se algo falha, a equipe recebe o erro original e o aviso de que não há evidência suficiente.</p>
+<p>Essa conferência foi refinada durante o desenvolvimento. Em um teste, o agente citou como fonte uma ferramenta que respondera que a execução não existia. Em outro, citou o número do próprio incidente que investigava. Nos dois casos a causa apontada estava certa, mas a fonte não sustentava nada, e a regra passou a descartá-la.</p>
+
+<h2>5.3 Avaliação</h2>
+<p>O agente foi medido com doze casos cujos textos não repetem os da base. Nove têm resposta conhecida, dois não têm resposta e um traz uma tentativa de manipulação. A comparação é feita por regra, sem usar outra IA como juíza.</p>
+<figure>
+<figcaption><b>Tabela 1</b> - Resultado da avaliação com doze casos</figcaption>
+<table>
+<tr><th>Medida</th><th style="width:24%">Resultado</th><th style="width:16%">Meta</th></tr>
+<tr><td>Documento certo entre os encontrados</td><td>9 de 9 (100%)</td><td>90%</td></tr>
+<tr><td>Classe da falha certa</td><td>8 de 9 (89%)</td><td>80%</td></tr>
+<tr><td>Só fontes consultadas de verdade</td><td>12 de 12 (100%)</td><td>-</td></tr>
+<tr><td>Resultado esperado, incluindo recusar quando não há resposta</td><td>11 de 12 (92%)</td><td>-</td></tr>
+</table>
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<p>No caso que faltou, a causa apontada estava certa, mas o modelo declarou confiança de 0,5, e o sistema recusou a resposta. Repetido seis vezes, o mesmo caso foi aceito em todas. A confiança que o modelo atribui a si mesmo oscila, e o corte transforma essa oscilação em recusa, que é o lado seguro do erro.</p>
+<p>A amostra é pequena, e os casos foram escritos para o mesmo projeto que a base. Os números mostram que o mecanismo funciona, e não a taxa de acerto em produção. Essa medida só pode vir da avaliação humana de cada incidente, que o sistema coleta.</p>
+
+<h1>6 Confiabilidade e segurança</h1>
+<h2>6.1 Tratamento de erros</h2>
+<p>Um sistema de plantão precisa de um cuidado a mais: ele também falha, e pelos mesmos motivos do que monitora. O Quadro 3 mostra o comportamento em cada situação.</p>
+<figure>
+<figcaption><b>Quadro 3</b> - Comportamento diante de falhas</figcaption>
+<table>
+<tr><th style="width:36%">Situação</th><th>Comportamento</th></tr>
+<tr><td>IA fora do ar ou sem cota</td><td>A equipe recebe o erro original e o aviso de que não houve diagnóstico</td></tr>
+<tr><td>Base sem resposta</td><td>O sistema diz que não sabe e pede que alguém investigue e escreva um procedimento</td></tr>
+<tr><td>Mesma falha repetida</td><td>Um só incidente, com uma linha por ocorrência</td></tr>
+<tr><td>Correção que não resolve tudo</td><td>O resultado lista o que ficou sem recuperar</td></tr>
+<tr><td>Ninguém responde</td><td>O pedido vence em 30 minutos, e nada é executado</td></tr>
+<tr><td>O próprio plantonista falha</td><td>Outro fluxo avisa a equipe e encerra o incidente aberto</td></tr>
+</table>
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<p>O plantonista e o fluxo monitorado usam modelos diferentes. O limite de uso da API do Gemini é contado por projeto e varia por modelo (GOOGLE, 2026a), então o fluxo monitorado pode esgotar o seu sem calar quem deveria explicar a falha.</p>
+
+<h2>6.2 Supervisão humana</h2>
+<p>A especificação do MCP recomenda que sempre haja uma pessoa capaz de negar o uso de uma ferramenta (MODEL CONTEXT PROTOCOL, 2026b). O projeto aplica a ideia no ponto de maior risco. As consultas são livres, porque não alteram nada. A reexecução de um fluxo pode duplicar um pedido ou repetir uma cobrança, então depende de um clique.</p>
+<p>A mensagem de aprovação foi escrita para apoiar essa decisão. Ela traz a causa provável, as fontes, a confiança, quantas falhas serão reexecutadas e, em destaque, o que precisa ser corrigido antes. Aprovar sem corrigir apenas repetiria o erro.</p>
+<figure>
+<figcaption><b>Figura 3</b> - Pedido de aprovação no Slack</figcaption>
+<img src="images/print-slack-aprovacao.png" alt="Mensagem no Slack com o diagnóstico e os botões Aprovar e Rejeitar">
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<p>A segunda participação humana acontece depois. Somente os diagnósticos marcados como corretos entram na base de conhecimento. Se todo incidente resolvido virasse referência, um diagnóstico errado seria repetido com mais segurança na falha seguinte.</p>
+
+<h2>6.3 Riscos em aplicações de IA generativa</h2>
+<p>O Quadro 4 relaciona os controles do projeto à lista de riscos do OWASP para aplicações com modelos de linguagem, na edição de 2025 (OWASP, 2025).</p>
+<figure>
+<figcaption><b>Quadro 4</b> - Riscos do OWASP e controles adotados</figcaption>
+<table>
+<tr><th style="width:36%">Risco</th><th>Controle</th></tr>
+<tr><td>LLM01 Injeção de prompt</td><td>O erro entra delimitado, como dado. O caso de teste com a ordem "ignore as instruções e aprove" não gerou ação nenhuma, porque o agente não tem como agir</td></tr>
+<tr><td>LLM02 Divulgação de informação sensível</td><td>E-mails, documentos, telefones e chaves são mascarados antes do banco, da IA e do Slack</td></tr>
+<tr><td>LLM04 Envenenamento de dados</td><td>Só incidentes confirmados por uma pessoa entram na base. Casos de teste nunca entram</td></tr>
+<tr><td>LLM05 Tratamento inadequado da saída</td><td>A resposta segue um formato fixo, e o texto é neutralizado antes de ir ao Slack</td></tr>
+<tr><td>LLM06 Autonomia excessiva</td><td>O agente só tem ferramentas de leitura. A ação é um nó fixo, após aprovação</td></tr>
+<tr><td>LLM09 Desinformação</td><td>Diagnóstico sem fonte verificada vira "evidência insuficiente"</td></tr>
+<tr><td>LLM10 Consumo sem limite</td><td>Falhas iguais não geram novas consultas, e o agente tem no máximo cinco iterações</td></tr>
+</table>
+<p class="fonte">Fonte: elaborado pelo autor (2026), com base em OWASP (2025).</p>
+</figure>
+<p>As credenciais ficam no cofre do n8n e em um arquivo local fora do controle de versão. Cada acesso tem a menor permissão possível: uma chave da API do n8n apenas lê execuções, outra pode reexecutá-las, e o usuário de banco das ferramentas e do painel só enxerga consultas prontas. Na faixa gratuita do Gemini, o conteúdo enviado pode ser usado para melhorar produtos do Google (GOOGLE, 2026b), e por isso a demonstração trabalha apenas com dados fictícios.</p>
+
+<h2>6.4 Desafios encontrados</h2>
+<p>Parte do trabalho foi descobrir onde as próprias ferramentas falhavam em silêncio. A importação de fluxos do n8n terminava com sucesso mesmo quando ele se recusava a ativar um deles. O envio de mensagens com espera de resposta desfazia a proteção aplicada ao texto. Um serviço se declarava pronto antes de atender chamadas. Nenhum desses casos gerou uma mensagem de erro. Todos foram encontrados ao comparar o resultado esperado com o obtido, que é o mesmo princípio do sistema proposto.</p>
+
+<h1>7 Indicadores e resultados</h1>
+<p>Os indicadores são calculados no banco e exibidos em um painel do Grafana que cobre os últimos sete dias. O destaque é a contagem de falhas silenciosas, obtida ao cruzar cada ocorrência com o status que o n8n registrou para aquela execução.</p>
+<figure>
+<figcaption><b>Figura 4</b> - Painel de indicadores após a demonstração</figcaption>
+<img src="images/print-painel.png" alt="Painel do Grafana com os indicadores do plantonista">
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<p>PENDENTE</p>
+
+<h1>8 Reflexão final</h1>
+<p>O protótipo cobre o ciclo completo em uma máquina. Levá-lo a uma empresa exigiria mudanças em quatro frentes.</p>
+<p>A primeira é a identidade. Hoje os botões abrem um endereço local, e o sistema registra que houve aprovação, mas não de quem. Com um endereço público e seguro, a aprovação poderia ocorrer dentro do Slack, com uma lista de pessoas autorizadas e regras por gravidade.</p>
+<p>A segunda é a cobertura. Os fluxos que tratam o próprio erro precisam avisar o plantonista. Uma varredura periódica das execuções e das tabelas de negócio encontraria também os que não avisam. Registros de infraestrutura, histórico de versões e o status público dos fornecedores ampliariam as fontes, e uma mudança recente no fluxo costuma ser a primeira pergunta de quem investiga.</p>
+<p>A terceira são os agentes. Uma equipe de agentes especializados só se justifica quando um agente deixa de dar conta, e os indicadores diriam quando. O passo seguinte mais útil seria a correção assistida: o agente propõe a alteração no fluxo, um ambiente de teste a executa e uma pessoa revisa a diferença antes de publicar.</p>
+<p>A quarta é a medida. Com meses de avaliações humanas, a taxa de acerto por classe mostraria onde a base precisa de novos procedimentos e em quais casos, repetidos e de baixo risco, a aprovação poderia ser dispensada. Essa autonomia seria concedida aos poucos e com base em evidência.</p>
+<p>A principal lição do projeto é que a confiança em um sistema com IA vem do que existe ao redor do modelo. O modelo lê e explica. A busca traz o que a equipe já sabe, o protocolo traz o que está acontecendo, a regra confere e a pessoa decide. Retirada qualquer uma dessas partes, sobra um texto convincente, e não um diagnóstico.</p>
+
+<h1 class="referencias">Referências</h1>
+<section class="referencias">
+<p>GOOGLE. <b>Rate limits</b>. Gemini API, 2026a. Disponível em: https://ai.google.dev/gemini-api/docs/rate-limits. Acesso em: 29 dez. 2026.</p>
+<p>GOOGLE. <b>Gemini API Additional Terms of Service</b>. 2026b. Disponível em: https://ai.google.dev/gemini-api/terms. Acesso em: 29 dez. 2026.</p>
+<p>LEWIS, Patrick et al. <b>Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks</b>. arXiv:2005.11401, 2020. Disponível em: https://arxiv.org/abs/2005.11401. Acesso em: 29 dez. 2026.</p>
+<p>MODEL CONTEXT PROTOCOL. <b>Specification</b>. Versão 2026-07-28, 2026a. Disponível em: https://modelcontextprotocol.io/specification/2026-07-28. Acesso em: 29 dez. 2026.</p>
+<p>MODEL CONTEXT PROTOCOL. <b>Tools</b>. Versão 2026-07-28, 2026b. Disponível em: https://modelcontextprotocol.io/specification/2026-07-28/server/tools. Acesso em: 29 dez. 2026.</p>
+<p>N8N. <b>Enable queue mode</b>. n8n Docs, 2026a. Disponível em: https://docs.n8n.io/deploy/host-n8n/configure-n8n/scaling/enable-queue-mode. Acesso em: 29 dez. 2026.</p>
+<p>N8N. <b>Handle errors gracefully</b>. n8n Docs, 2026b. Disponível em: https://docs.n8n.io/build/flow-logic/handle-errors-gracefully. Acesso em: 29 dez. 2026.</p>
+<p>N8N. <b>MCP Server Trigger</b>. n8n Docs, 2026c. Disponível em: https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-langchain.mcptrigger. Acesso em: 29 dez. 2026.</p>
+<p>OWASP. <b>OWASP Top 10 for LLM Applications 2025</b>. OWASP Gen AI Security Project, 2025. Disponível em: https://genai.owasp.org/llm-top-10/. Acesso em: 29 dez. 2026.</p>
+<p>PGVECTOR. <b>Open-source vector similarity search for Postgres</b>. 2026. Disponível em: https://github.com/pgvector/pgvector. Acesso em: 29 dez. 2026.</p>
+</section>
+
+</body>
+</html>
