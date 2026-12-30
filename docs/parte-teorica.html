@@ -262,7 +262,25 @@ h1.referencias { text-align: center; }
 <img src="images/print-painel.png" alt="Painel do Grafana com os indicadores do plantonista">
 <p class="fonte">Fonte: elaborado pelo autor (2026).</p>
 </figure>
-<p>PENDENTE</p>
+<p>A demonstração provocou sete falhas em dois fluxos, reunidas em seis incidentes, com aprovações dadas pelo autor no Slack. A Tabela 2 traz os valores do painel ao final.</p>
+<figure>
+<figcaption><b>Tabela 2</b> - Indicadores ao final da demonstração</figcaption>
+<table>
+<tr><th>Indicador</th><th style="width:26%">Resultado</th><th style="width:16%">Meta</th></tr>
+<tr><td>Falhas que o n8n não marcou como erro</td><td>4 de 7 (57%)</td><td>-</td></tr>
+<tr><td>Falhas sem solução</td><td>2</td><td>0</td></tr>
+<tr><td>Investigações concluídas</td><td>5 de 6 (83%)</td><td>95%</td></tr>
+<tr><td>Tempo de diagnóstico, percentil 95</td><td>13,4 s</td><td>até 60 s</td></tr>
+<tr><td>Tempo médio até resolver</td><td>3,3 min</td><td>-</td></tr>
+<tr><td>Ações aprovadas</td><td>4 de 5 (80%)</td><td>-</td></tr>
+<tr><td>Diagnósticos corretos, segundo a pessoa</td><td>3 de 3 (100%)</td><td>80%</td></tr>
+</table>
+<p class="fonte">Fonte: elaborado pelo autor (2026).</p>
+</figure>
+<p>Mais da metade das falhas não apareceria em uma lista de execuções com erro. Em uma delas, o n8n registrou sucesso, o cliente recebeu um protocolo e a triagem não aconteceu. O plantonista abriu o incidente, explicou a causa em dez segundos e recuperou o chamado depois da aprovação.</p>
+<p>O aprendizado também foi observado. O fluxo de pedidos falhou duas vezes pelo mesmo motivo. Na primeira, o diagnóstico citou o procedimento da base e a consulta à execução. O autor confirmou o diagnóstico, e na segunda falha o agente citou também o incidente anterior.</p>
+<p>Duas metas não foram atingidas, e as duas por causa de cenários provocados. Em um deles, a credencial de IA do plantonista foi invalidada, e a investigação não terminou. O erro original chegou ao Slack mesmo assim, que era o comportamento esperado. No outro, o autor rejeitou a ação, e a falha ficou sem solução.</p>
+<p>O tempo até resolver é quase todo de espera pela pessoa: o diagnóstico levou no máximo quinze segundos. Em produção, portanto, o ganho seguinte viria de avisar a pessoa certa, e não de acelerar o modelo. Os casos são poucos e foram escolhidos para exercitar cada caminho. Eles comprovam o funcionamento, mas não preveem o desempenho em uso real.</p>
 
 <h1>8 Reflexão final</h1>
 <p>O protótipo cobre o ciclo completo em uma máquina. Levá-lo a uma empresa exigiria mudanças em quatro frentes.</p>

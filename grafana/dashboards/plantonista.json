@@ -28,7 +28,7 @@
       "id": 1,
       "type": "stat",
       "title": "Falhas silenciosas",
-      "description": "Falhas que o n8n marca como sucesso, porque o fluxo tratou o erro. Sem o plantonista, ninguém veria.",
+      "description": "Falhas que o n8n não marca como erro, porque o fluxo tratou a falha. Sem o plantonista, ninguém veria.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "oncall"
@@ -597,7 +597,7 @@
     {
       "id": 8,
       "type": "stat",
-      "title": "Tempo até resolver",
+      "title": "Até resolver",
       "description": "Média, da abertura ao fechamento dos incidentes resolvidos.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
