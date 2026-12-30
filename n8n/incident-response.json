@@ -72,7 +72,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "function maskSensitive(text) {\n  return String(text ?? '')\n    .replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, '[email]')\n    .replace(/\\bBearer\\s+[\\w.~+/=-]+/gi, 'Bearer [token]')\n    .replace(/\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+/g, '[token]')\n    .replace(/\\b(?:AIza|AQ\\.)[\\w-]{20,}/g, '[api_key]')\n    .replace(/\\bxox[a-z]-[\\w-]{8,}/g, '[slack_token]')\n    .replace(/\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b/g, '[cpf]')\n    .replace(/(?:\\(\\d{2}\\)\\s?|\\b\\d{2}\\s)9?\\d{4}-?\\d{4}\\b/g, '[phone]');\n}\n\n// As duas entradas, execução quebrada e erro tratado, saem daqui com o mesmo formato.\nconst input = $input.first().json;\nconst { execution, trigger, workflow = {} } = input;\nconst error = execution?.error ?? trigger?.error;\n\nconst asText = (value) => (value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? ''));\nconst describe = (value) => maskSensitive(asText(value).trim() || 'Erro sem mensagem').slice(0, 4000);\n\nif (input.source === 'handled') {\n  const { source, workflow_id, workflow_name, execution_id = null, failed_node = null, input_ref = null, is_test } = input;\n  return [{ json: { source, workflow_id, workflow_name, execution_id, failed_node, error_message: describe(input.error_message), input_ref, retry_of: null, is_test: is_test === true } }];\n}\n\nreturn [{ json: {\n  source: 'crash',\n  workflow_id: workflow.id ?? input.workflow_id,\n  workflow_name: workflow.name ?? input.workflow_name,\n  execution_id: execution?.id ?? input.execution_id ?? null,\n  failed_node: execution?.lastNodeExecuted ?? error?.node?.name ?? input.failed_node ?? null,\n  error_message: describe(error?.message ?? input.error_message),\n  input_ref: null,\n  retry_of: execution?.retryOf ?? null,\n  is_test: input.is_test === true,\n} }];"
+        "jsCode": "function maskSensitive(text) {\n  return String(text ?? '')\n    .replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, '[email]')\n    .replace(/\\bBearer\\s+[\\w.~+/=-]+/gi, 'Bearer [token]')\n    .replace(/\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+/g, '[token]')\n    .replace(/\\b(?:AIza|AQ\\.)[\\w-]{20,}/g, '[api_key]')\n    .replace(/\\bxox[a-z]-[\\w-]{8,}/g, '[slack_token]')\n    .replace(/\\+\\d{2}[\\s-]?\\(?\\d{2}\\)?[\\s-]?9?\\d{4}[\\s-]?\\d{4}\\b/g, '[phone]')\n    .replace(/\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b/g, '[cpf]')\n    .replace(/(?:\\(\\d{2}\\)\\s?|\\b\\d{2}[\\s-])9?\\d{4}[\\s-]?\\d{4}\\b/g, '[phone]');\n}\n\n// As duas entradas, execução quebrada e erro tratado, saem daqui com o mesmo formato.\nconst input = $input.first().json;\nconst { execution, trigger, workflow = {} } = input;\nconst error = execution?.error ?? trigger?.error;\n\nconst asText = (value) => (value && typeof value === 'object' ? JSON.stringify(value) : String(value ?? ''));\nconst describe = (value) => maskSensitive(asText(value).trim() || 'Erro sem mensagem').slice(0, 4000);\n\nif (input.source === 'handled') {\n  const { source, workflow_id, workflow_name, execution_id = null, failed_node = null, input_ref = null, is_test } = input;\n  return [{ json: { source, workflow_id, workflow_name, execution_id, failed_node, error_message: describe(input.error_message), input_ref, retry_of: null, is_test: is_test === true } }];\n}\n\nreturn [{ json: {\n  source: 'crash',\n  workflow_id: workflow.id ?? input.workflow_id,\n  workflow_name: workflow.name ?? input.workflow_name,\n  execution_id: execution?.id ?? input.execution_id ?? null,\n  failed_node: execution?.lastNodeExecuted ?? error?.node?.name ?? input.failed_node ?? null,\n  error_message: describe(error?.message ?? input.error_message),\n  input_ref: null,\n  retry_of: execution?.retryOf ?? null,\n  is_test: input.is_test === true,\n} }];"
       }
     },
     {
@@ -263,7 +263,7 @@
         -100
       ],
       "parameters": {
-        "jsCode": "function maskSensitive(text) {\n  return String(text ?? '')\n    .replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, '[email]')\n    .replace(/\\bBearer\\s+[\\w.~+/=-]+/gi, 'Bearer [token]')\n    .replace(/\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+/g, '[token]')\n    .replace(/\\b(?:AIza|AQ\\.)[\\w-]{20,}/g, '[api_key]')\n    .replace(/\\bxox[a-z]-[\\w-]{8,}/g, '[slack_token]')\n    .replace(/\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b/g, '[cpf]')\n    .replace(/(?:\\(\\d{2}\\)\\s?|\\b\\d{2}\\s)9?\\d{4}-?\\d{4}\\b/g, '[phone]');\n}\n\n// Quem decide o que pode ser feito é esta regra. A IA só sugere.\nconst failure = $('Normalize failure').first().json;\nconst { incident_id, protocol } = $('Register failure').first().json;\nconst { outcome, reason, diagnosis, retrieved, tools_called, error } = $input.first().json;\n\nconst trail = { retrieved, tools_called };\nconst allowed = {\n  retry_execution: failure.source === 'crash' && Boolean(failure.execution_id),\n  reprocess_input: failure.source === 'handled' && Boolean(failure.input_ref),\n};\n\nlet status;\nlet detail;\nif (!outcome) {\n  status = 'Investigation_Error';\n  detail = { error_detail: maskSensitive(error?.message ?? error ?? 'falha sem mensagem').slice(0, 1000) };\n} else if (outcome !== 'diagnosed') {\n  status = 'Insufficient_Evidence';\n  detail = { reason, ...trail };\n} else {\n  status = allowed[diagnosis.suggested_action] ? 'Awaiting_Approval' : 'Manual_Action';\n  detail = { ...diagnosis, ...trail };\n}\n\nreturn [{ json: { incident_id, protocol, status, detail } }];"
+        "jsCode": "function maskSensitive(text) {\n  return String(text ?? '')\n    .replace(/[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+/g, '[email]')\n    .replace(/\\bBearer\\s+[\\w.~+/=-]+/gi, 'Bearer [token]')\n    .replace(/\\beyJ[\\w-]+\\.[\\w-]+\\.[\\w-]+/g, '[token]')\n    .replace(/\\b(?:AIza|AQ\\.)[\\w-]{20,}/g, '[api_key]')\n    .replace(/\\bxox[a-z]-[\\w-]{8,}/g, '[slack_token]')\n    .replace(/\\+\\d{2}[\\s-]?\\(?\\d{2}\\)?[\\s-]?9?\\d{4}[\\s-]?\\d{4}\\b/g, '[phone]')\n    .replace(/\\b\\d{3}\\.?\\d{3}\\.?\\d{3}-?\\d{2}\\b/g, '[cpf]')\n    .replace(/(?:\\(\\d{2}\\)\\s?|\\b\\d{2}[\\s-])9?\\d{4}[\\s-]?\\d{4}\\b/g, '[phone]');\n}\n\n// Quem decide o que pode ser feito é esta regra. A IA só sugere.\nconst failure = $('Normalize failure').first().json;\nconst { incident_id, protocol } = $('Register failure').first().json;\nconst { outcome, reason, diagnosis, retrieved, tools_called, error } = $input.first().json;\n\nconst trail = { retrieved, tools_called };\nconst allowed = {\n  retry_execution: failure.source === 'crash' && Boolean(failure.execution_id),\n  reprocess_input: failure.source === 'handled' && Boolean(failure.input_ref),\n};\n\nlet status;\nlet detail;\nif (!outcome) {\n  status = 'Investigation_Error';\n  detail = { error_detail: maskSensitive(error?.message ?? error ?? 'falha sem mensagem').slice(0, 1000) };\n} else if (outcome !== 'diagnosed') {\n  status = 'Insufficient_Evidence';\n  detail = { reason, ...trail };\n} else {\n  status = allowed[diagnosis.suggested_action] ? 'Awaiting_Approval' : 'Manual_Action';\n  detail = { ...diagnosis, ...trail };\n}\n\nreturn [{ json: { incident_id, protocol, status, detail } }];"
       }
     },
     {
@@ -558,7 +558,7 @@
       ],
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT * FROM oncall.start_action($1::bigint)",
+        "query": "SELECT a.*, r.execution_id IS NOT NULL AS already_recovered\nFROM oncall.start_action($1::bigint) a LEFT JOIN oncall.v_recovered_executions r ON r.execution_id = a.execution_id\nORDER BY a.occurrence_id",
         "options": {
           "queryReplacement": "={{ [$json.incident_id] }}"
         }
@@ -621,13 +621,47 @@
       }
     },
     {
-      "id": "retry-or-reprocess",
-      "name": "Retry or reprocess?",
+      "id": "already-recovered",
+      "name": "Already recovered?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
         1100,
         660
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "already-recovered",
+              "leftValue": "={{ $json.already_recovered }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "retry-or-reprocess",
+      "name": "Retry or reprocess?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1320,
+        720
       ],
       "parameters": {
         "conditions": {
@@ -660,8 +694,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1320,
-        560
+        1540,
+        620
       ],
       "parameters": {
         "method": "POST",
@@ -690,8 +724,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.2,
       "position": [
-        1320,
-        760
+        1540,
+        820
       ],
       "parameters": {
         "workflowId": {
@@ -726,6 +760,7 @@
         }
       },
       "onError": "continueRegularOutput",
+      "alwaysOutputData": true,
       "notes": "Chama o fluxo que relatou a falha. Uma referência fixa criaria um ciclo, e o n8n não publicaria nenhum dos dois."
     },
     {
@@ -734,11 +769,11 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1760,
         660
       ],
       "parameters": {
-        "jsCode": "// Só um status de sucesso conta. Erro, recusa e tempo esgotado chegam aqui sem ele.\nconst { occurrence_id } = $('One at a time').first().json;\nconst { status } = $input.first().json;\n\nreturn [{ json: { occurrence_id, outcome: ['success', 'Triaged'].includes(status) ? 'recovered' : 'failed' } }];"
+        "jsCode": "// Só um status de sucesso conta. Erro, recusa e tempo esgotado chegam aqui sem ele.\n// Se alguém já recuperou a execução no editor, não há o que refazer.\nconst { occurrence_id, already_recovered } = $('One at a time').first().json;\nconst { status } = $input.first().json;\n\nreturn [{ json: { occurrence_id, outcome: already_recovered || ['success', 'Triaged'].includes(status) ? 'recovered' : 'failed' } }];"
       }
     },
     {
@@ -747,7 +782,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.9,
       "position": [
-        1760,
+        1970,
         660
       ],
       "parameters": {
@@ -822,7 +857,7 @@
         1320
       ],
       "parameters": {
-        "jsCode": "const result = $input.first().json;\nconst { protocol, status: asked, decision } = $('Read decision').first().json;\nconst { detail } = $('Decide route').first().json;\nconst failure = $('Normalize failure').first().json;\nconst approved = asked === 'Awaiting_Approval' && decision === 'approved';\n\nconst plain = (text) => [{ json: { text, ask: false } }];\nconst closed = 'o ' + protocol + ' já estava encerrado. Nada foi executado.';\nif (approved && !result.pending) return plain('Aprovação ignorada: ' + closed);\n// Venceu e já tinha sido fechado por uma falha mais nova, que abriu o próprio aviso.\nif (!approved && !result.moved) return decision === 'expired' ? [] : plain('Resposta ignorada: ' + closed);\n\n// O Slack recusa bloco com mais de 3.000 caracteres. O corte é por campo, para o fim da mensagem nunca sumir.\nconst clip = (text, max) => {\n  const safe = String(text ?? '').trim().replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n  return safe.length <= max ? safe : safe.slice(0, max - 1).replace(/&[a-z]*$/, '') + '…';\n};\nconst list = (values) => {\n  const shown = values.slice(0, 10).map((value) => clip(value, 20));\n  if (values.length > shown.length) return shown.join(', ') + ' e mais ' + (values.length - shown.length);\n  return shown.length > 1 ? shown.slice(0, -1).join(', ') + ' e ' + shown.at(-1) : shown[0];\n};\nconst plural = (values, one, many) => (values.length === 1 ? one : many) + ' ' + list(values);\n\nconst header = (icon, label) => [icon + ' ' + protocol, clip(failure.workflow_name, 80), label].join(' · ');\nconst recovered = (count) => (count === 0 ? 'Nenhuma ocorrência recuperada.' : count === 1 ? '1 ocorrência recuperada.' : count + ' ocorrências recuperadas.');\n\nlet summary;\nif (approved && !result.pending.length) summary = header('✅', 'resolvido') + '\\n' + recovered(result.recovered);\nelse if (approved) {\n  const refs = result.pending.map(({ execution_id, input_ref }) => (failure.source === 'handled' ? input_ref : execution_id));\n  const pending = failure.source === 'handled' ? plural(refs, 'chamado', 'chamados') : plural(refs, 'execução', 'execuções');\n  summary = header('❌', 'ação falhou') + '\\n' + recovered(result.recovered) + ' Pendentes: ' + pending + '.';\n} else if (decision === 'expired') return plain(header('⌛', 'prazo vencido') + '\\nNinguém respondeu a tempo. Nada foi executado.');\nelse if (decision === 'rejected') summary = header('🚫', 'rejeitado') + '\\nNada foi executado.';\nelse summary = header('✅', 'resolvido') + '\\nCorrigido à mão.';\n\nreturn [{ json: { text: [summary, 'Diagnóstico: ' + clip(detail.probable_cause, 500), 'O diagnóstico estava correto?'].join('\\n\\n'), ask: true } }];"
+        "jsCode": "const result = $input.first().json;\nconst { protocol, status: asked, decision } = $('Read decision').first().json;\nconst { detail } = $('Decide route').first().json;\nconst failure = $('Normalize failure').first().json;\nconst approved = asked === 'Awaiting_Approval' && decision === 'approved';\n\nconst plain = (text) => [{ json: { text, ask: false } }];\nif (approved && !result.pending) return plain('Aprovação ignorada: o prazo do ' + protocol + ' venceu, ou ele já estava encerrado. Nada foi executado.');\n// Venceu e já tinha sido fechado por uma falha mais nova, que abriu o próprio aviso.\nif (!approved && !result.moved) return decision === 'expired' ? [] : plain('Resposta ignorada: o ' + protocol + ' já estava encerrado. Nada foi executado.');\n\n// O Slack recusa bloco com mais de 3.000 caracteres. O corte é por campo, para o fim da mensagem nunca sumir.\nconst clip = (text, max) => {\n  const safe = String(text ?? '').trim().replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');\n  return safe.length <= max ? safe : safe.slice(0, max - 1).replace(/&[a-z]*$/, '') + '…';\n};\nconst list = (values) => {\n  const shown = values.slice(0, 10).map((value) => clip(value, 20));\n  if (values.length > shown.length) return shown.join(', ') + ' e mais ' + (values.length - shown.length);\n  return shown.length > 1 ? shown.slice(0, -1).join(', ') + ' e ' + shown.at(-1) : shown[0];\n};\nconst plural = (values, one, many) => (values.length === 1 ? one : many) + ' ' + list(values);\n\nconst header = (icon, label) => [icon + ' ' + protocol, clip(failure.workflow_name, 80), label].join(' · ');\nconst recovered = (count) => (count === 0 ? 'Nenhuma ocorrência recuperada.' : count === 1 ? '1 ocorrência recuperada.' : count + ' ocorrências recuperadas.');\n\nlet summary;\nif (approved && !result.pending.length) summary = header('✅', 'resolvido') + '\\n' + recovered(result.recovered);\nelse if (approved) {\n  const refs = result.pending.map(({ execution_id, input_ref }) => (failure.source === 'handled' ? input_ref : execution_id));\n  const pending = failure.source === 'handled' ? plural(refs, 'chamado', 'chamados') : plural(refs, 'execução', 'execuções');\n  summary = header('❌', 'ação falhou') + '\\n' + recovered(result.recovered) + ' Pendentes: ' + pending + '.';\n} else if (decision === 'expired') return plain(header('⌛', 'prazo vencido') + '\\nNinguém respondeu a tempo. Nada foi executado.');\nelse if (decision === 'rejected') summary = header('🚫', 'rejeitado') + '\\nNada foi executado.';\nelse summary = header('✅', 'resolvido') + '\\nCorrigido à mão.';\n\nreturn [{ json: { text: [summary, 'Diagnóstico: ' + clip(detail.probable_cause, 500), 'O diagnóstico estava correto?'].join('\\n\\n'), ask: true } }];"
       }
     },
     {
@@ -1387,6 +1422,24 @@
         [
           {
             "node": "Finish action",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Already recovered?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Already recovered?": {
+      "main": [
+        [
+          {
+            "node": "Read outcome",
             "type": "main",
             "index": 0
           }

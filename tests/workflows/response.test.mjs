@@ -317,6 +317,23 @@ test('só conta como recuperado o que terminou bem', () => {
   for (const failure of failures) assert.equal(outcome(failure).outcome, 'failed', JSON.stringify(failure));
 });
 
+test('execução que alguém já recuperou no editor não roda de novo', () => {
+  const workflow = loadWorkflow(RESPONSE);
+  assert.match(node(workflow, 'Start action').parameters.query, /v_recovered_executions/);
+  const [recovered, pending] = workflow.connections['Already recovered?'].main.map((targets) => targets.map((target) => target.node));
+  assert.deepEqual([recovered, pending], [['Read outcome'], ['Retry or reprocess?']]);
+  assert.deepEqual(workflow.connections['One at a time'].main[1].map((target) => target.node), ['Already recovered?']);
+  const item = { occurrence_id: '9', execution_id: '41', input_ref: null, already_recovered: true };
+  const condition = node(workflow, 'Already recovered?').parameters.conditions.conditions[0].leftValue;
+  assert.equal(evaluate(condition, item), true);
+  assert.equal(evaluate(condition, { ...item, already_recovered: false }), false);
+  assert.deepEqual(runCode(RESPONSE, 'Read outcome', { input: [item], nodes: { 'One at a time': [item] } }), [{ occurrence_id: '9', outcome: 'recovered' }]);
+});
+
+test('fluxo reprocessado que termina sem itens não interrompe a ação', () => {
+  assert.equal(node(loadWorkflow(RESPONSE), 'Reprocess ticket').alwaysOutputData, true);
+});
+
 // ---------------------------------------------------------------------------
 // Resultado
 // ---------------------------------------------------------------------------
@@ -349,7 +366,7 @@ test('ação incompleta lista o que ficou de fora', () => {
 });
 
 test('aprovação de incidente encerrado não executa nada e diz por quê', () => {
-  assert.deepEqual(closing({}), [{ text: 'Aprovação ignorada: o INC-7 já estava encerrado. Nada foi executado.', ask: false }]);
+  assert.deepEqual(closing({}), [{ text: 'Aprovação ignorada: o prazo do INC-7 venceu, ou ele já estava encerrado. Nada foi executado.', ask: false }]);
 });
 
 test('rejeitar, corrigir à mão e deixar vencer têm mensagens próprias', () => {

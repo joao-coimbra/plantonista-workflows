@@ -78,6 +78,8 @@ Cinco partes do desenho dependiam de comportamento do n8n que a documentação n
 
 **Por que ficou assim.** `POST /api/v1/executions/{id}/retry` responde só quando a execução termina e já traz o `status`. Se a reexecução falha, o Error Trigger recebe `execution.retryOf` com o número da original, o que permite reconhecer a repetição e não abrir outro incidente.
 
+O n8n aceita repetir uma execução que alguém já recuperou no editor: ele só anota o sucesso na original. Repetir ali poderia duplicar um envio ou uma cobrança. Por isso a ação confere essa marca antes e conta a execução como recuperada, sem rodar de novo.
+
 ### Aprovação no Slack dentro do Error Trigger
 
 **Contexto.** O pedido de aprovação sai de uma execução iniciada por erro e pode ficar horas esperando uma pessoa.

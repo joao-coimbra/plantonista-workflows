@@ -16,7 +16,7 @@
         "width": 960,
         "height": 140,
         "color": 7,
-        "content": "**Ferramentas publicadas, todas só de leitura**\n- `get_execution_error`: nó que falhou, mensagem e duração de uma execução\n- `find_recent_failures`: falhas recentes de um fluxo, já agrupadas em incidentes\n- `get_workflow_health`: execuções, falhas e taxa de sucesso de um fluxo em 7 dias"
+        "content": "**Ferramentas publicadas, todas só de leitura**\n- `get_execution_error`: nó que falhou, mensagem e duração de uma execução\n- `find_recent_failures`: falhas recentes de um fluxo, já agrupadas em incidentes\n- `get_workflow_health`: execuções e falhas de um fluxo nos últimos 7 dias"
       }
     },
     {

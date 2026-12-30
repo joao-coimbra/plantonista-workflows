@@ -205,7 +205,14 @@ BEGIN
   -- O erro da reexecução pode ter outro texto, então esta regra não depende da impressão digital.
   SELECT i.* INTO v_incident
   FROM oncall.occurrences o JOIN oncall.incidents i ON i.id = o.incident_id
-  WHERE o.execution_id = p_retry_of AND o.retried_at > now() - oncall.minutes('acting_minutes') AND i.is_test = v_is_test
+  WHERE i.is_test = v_is_test
+    AND (o.execution_id = p_retry_of OR EXISTS (
+      SELECT 1 FROM oncall.incident_events e
+      WHERE e.incident_id = i.id AND e.step = 'retry_notice' AND e.detail->>'execution_id' = p_retry_of))
+    -- Reexecução do plantonista, ou feita por alguém no editor enquanto o incidente espera. Contar a segunda
+    -- como ocorrência faria a aprovação rodar o mesmo trabalho duas vezes.
+    AND (o.retried_at > now() - oncall.minutes('acting_minutes')
+      OR (o.outcome IS NULL AND oncall.is_active(i.status) AND i.active_until > now()))
   ORDER BY o.id DESC LIMIT 1;
 
   IF FOUND THEN
@@ -255,6 +262,8 @@ BEGIN
   UPDATE oncall.incidents i SET status = 'Acting', decided_at = now(), active_until = oncall.deadline('Acting')
   WHERE i.id = p_incident_id AND i.status = 'Awaiting_Approval' AND i.active_until > now();
   IF NOT FOUND THEN
+    -- Clique depois do prazo, antes de o n8n perceber que ele venceu. Ainda em espera aqui, só pode ter vencido.
+    PERFORM oncall.move_incident(p_incident_id, ARRAY['Awaiting_Approval'], 'Expired', '{"reason": "deadline"}');
     RETURN;
   END IF;
 
@@ -388,6 +397,16 @@ FROM public.workflow_entity w
 LEFT JOIN public.execution_entity e
   ON e."workflowId" = w.id AND e."deletedAt" IS NULL AND e."startedAt" > now() - interval '7 days'
 GROUP BY w.id, w.name;
+
+-- O n8n aceita reexecutar o que já foi recuperado: ele só marca a execução original com `retrySuccessId`.
+-- A subida por `retryOf` cobre quem tentou mais de uma vez até dar certo.
+CREATE OR REPLACE VIEW oncall.v_recovered_executions AS
+WITH RECURSIVE recovered AS (
+  SELECT e.id::text AS id, e."retryOf" AS parent FROM public.execution_entity e WHERE e."retrySuccessId" IS NOT NULL
+  UNION
+  SELECT e.id::text, e."retryOf" FROM public.execution_entity e JOIN recovered r ON e.id::text = r.parent
+)
+SELECT id AS execution_id FROM recovered;
 
 -- ---------------------------------------------------------------------------
 -- Avaliação do agente. Uma linha por caso, e um run_id por rodada.

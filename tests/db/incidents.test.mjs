@@ -104,6 +104,17 @@ test('reexecução que o plantonista não fez segue a regra comum', () => {
   assert.equal(one([register({ execution_id: '43', retry_of: '7' })]).decision, 'opened');
 });
 
+test('reexecução feita à mão que falha de novo não vira outra ocorrência do mesmo trabalho', () => {
+  const setup = [register(), toApproval, register({ execution_id: '43', retry_of: '41', error_message: 'outro texto' })];
+  const pending = sqlTx([...setup, `SELECT execution_id FROM oncall.start_action(${LAST})`]);
+  assert.deepEqual(pending.map((r) => r.execution_id), ['41']);
+  assert.equal(one([...setup, register({ execution_id: '44', retry_of: '43' })]).decision, 'retry_notice', 'segunda tentativa, feita a partir da primeira');
+});
+
+test('depois que o incidente fecha, uma reexecução à mão que falha segue a regra comum', () => {
+  assert.equal(one([register(), ...PATHS.Resolved, register({ execution_id: '43', retry_of: '41' })]).decision, 'opened');
+});
+
 test('incidente de teste não se mistura com o real', () => {
   assert.equal(one([register(), register({ execution_id: '42', is_test: true })]).decision, 'opened');
 });
@@ -122,6 +133,16 @@ test('aprovação com prazo vencido não executa nem registra aprovação', () =
     (SELECT count(*)::int FROM oncall.incident_events WHERE incident_id = ${LAST} AND step = 'approved') AS approved,
     (SELECT count(*)::int FROM oncall.occurrences WHERE incident_id = ${LAST} AND retried_at IS NOT NULL) AS retried`]);
   assert.deepEqual(row, { approved: 0, retried: 0 });
+});
+
+test('aprovação com prazo vencido encerra o incidente, em vez de deixá-lo aberto', () => {
+  const row = one([
+    register(), toApproval, `UPDATE oncall.incidents SET active_until = now() - interval '1 second' WHERE id = ${LAST}`,
+    `SELECT * FROM oncall.start_action(${LAST})`, incident('status, closed_at IS NOT NULL AS closed, decided_at IS NULL AS undecided'),
+  ]);
+  assert.deepEqual(row, { status: 'Expired', closed: true, undecided: true });
+  // Um incidente que já saiu da espera por outro caminho não muda.
+  assert.equal(one([register(), ...PATHS.Rejected, `SELECT * FROM oncall.start_action(${LAST})`, incident()]).status, 'Rejected');
 });
 
 const finish = (executionId, outcome) => `SELECT oncall.finish_occurrence((SELECT id FROM oncall.occurrences WHERE incident_id = ${LAST} AND execution_id = ${lit(executionId)}), ${lit(outcome)})`;

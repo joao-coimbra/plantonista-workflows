@@ -52,6 +52,8 @@ O n8n usa a porta 5678, e o Grafana, a 3000. As duas só atendem esta máquina. 
    | `oncall-read` | `execution:read` | `N8N_API_KEY_READ` |
    | `oncall-retry` | `execution:read` e `execution:retry` | `N8N_API_KEY_RETRY` |
 
+O n8n sugere 30 dias de validade. Escolha **No Expiration** ou uma data depois da entrega: com a chave vencida, toda ação aprovada falha.
+
 A chave de leitura atende o servidor MCP. A outra só é usada depois de uma aprovação.
 
 ## 6. Importar tudo
@@ -100,6 +102,7 @@ Os outros cenários estão no [README](../README.md#cenários). Antes de repetir
 | `Preencha no .env: ...` | Falta uma das chaves dos passos 2, 3 ou 5 |
 | `channel_not_found` ou `not_in_channel` | Convide o bot para o canal |
 | Os botões do Slack não abrem | Eles apontam para `localhost`. Clique na máquina em que o n8n está rodando |
+| Toda ação aprovada termina em "ação falhou" | Veja a execução do `incident-response`. Com HTTP 401, a chave `oncall-retry` venceu ou foi apagada: crie outra, atualize o `.env` e rode `npm run setup` |
 | Nenhuma mensagem chega | Veja se a falha é repetida: ela entra no incidente aberto, sem novo alerta |
 | `Investigation_Error` com HTTP 429 | A cota gratuita do minuto ou do dia acabou. Espere e repita |
 | `Fluxos não ativados: ...` | A mensagem traz o motivo dado pelo n8n |

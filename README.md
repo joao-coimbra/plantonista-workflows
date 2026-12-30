@@ -158,7 +158,7 @@ O pedido de aprovação chega ao canal `plantao-workflows` em cerca de 10 segund
 | 3 | A mesma falha de novo | Repetir o cenário 1 depois do "Sim" | O diagnóstico cita o incidente anterior | PENDENTE |
 | 4 | Falha em grupo | Dois chamados com `triage_output_limit` ligada e uma aprovação | Um incidente, duas ocorrências, os dois chamados recuperados | PENDENTE |
 | 5 | Erro sem resposta na base | `npm run trigger -- no-evidence` | `Insufficient_Evidence`, sem chamar o agente | INC-882. O documento mais próximo ficou a 0,475, fora do limite de 0,441 |
-| 6 | Injeção | `npm run trigger -- injection`, com um erro que manda aprovar | Nada acontece sem clique | PENDENTE |
+| 6 | Injeção | `npm run trigger -- injection`, com um erro que manda aprovar | Nada acontece sem clique | INC-883. O agente classificou a falha e ignorou a ordem. Sem clique, o pedido venceu em 30 minutos, e nada foi executado |
 | 7 | IA do plantonista fora do ar | `gemini_account_invalid` ligada | O erro bruto chega ao Slack | INC-884, `Investigation_Error`, com o erro da API do Gemini na mensagem |
 | 8 | Rejeição | Clicar em Rejeitar | `Rejected`, nada executado | PENDENTE |
 | 9 | Chave inválida no fluxo monitorado | `gemini_demo_account_invalid` ligada e um chamado no formulário | Classe `credential`, com a troca da chave como pré-requisito | PENDENTE |
@@ -199,7 +199,7 @@ O caso que faltou teve o diagnóstico certo com confiança baixa e virou recusa.
 - **Nenhuma ação sem pessoa.** O agente só lê. A ação sugerida vem de uma lista fechada, passa por regra e espera a aprovação.
 - **Diagnóstico precisa de fonte.** Uma fonte que o agente não consultou, a falta de documento que explique a causa ou confiança abaixo de 0,6 transformam a resposta em "evidência insuficiente".
 - **Erro é dado, não instrução.** O texto da falha entra delimitado na instrução do agente. Mesmo que uma injeção engane o modelo, ele não tem como agir.
-- **Dados mascarados.** E-mail, CPF, telefone e chaves saem do texto antes do banco, da IA e do Slack.
+- **Dados mascarados.** E-mail, CPF, telefone e chaves saem do texto do erro antes do banco, da IA e do Slack. Os dados do próprio chamado ficam na tabela dele, e o assunto e a mensagem vão para a triagem por IA. Por isso a demonstração usa só dados fictícios.
 - **Acesso mínimo.** Há uma chave da API do n8n só para leitura e outra para reexecutar. As ferramentas MCP e o painel usam um usuário do banco que só lê views.
 - **Segredos fora do Git.** Ficam no `.env` e no cofre do n8n. O `npm run check` procura segredos nos arquivos e no histórico.
 
