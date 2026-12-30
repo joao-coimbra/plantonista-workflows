@@ -44,15 +44,15 @@ O n8n usa a porta 5678, e o Grafana, a 3000. As duas só atendem esta máquina. 
 
 ## 5. Criar a conta local e as chaves da API
 
-1. Abra `http://localhost:5678` e crie a conta de proprietário.
-2. Em **Settings > n8n API**, crie duas chaves:
+1. Abra `http://localhost:5678` e crie a conta de proprietário. Logo depois da subida, a página pode abrir antes de o n8n terminar de iniciar. Se der erro, espere alguns segundos e recarregue.
+2. Em **Settings > n8n API**, crie duas chaves. Em **Scopes**, escolha **Custom** e marque só os escopos da tabela, porque o padrão é acesso total. Em **Expiration**, escolha **Never**:
 
    | Nome | Escopos | Variável no `.env` |
    |---|---|---|
    | `oncall-read` | `execution:read` | `N8N_API_KEY_READ` |
    | `oncall-retry` | `execution:read` e `execution:retry` | `N8N_API_KEY_RETRY` |
 
-O n8n sugere 30 dias de validade. Escolha **No Expiration** ou uma data depois da entrega: com a chave vencida, toda ação aprovada falha.
+O n8n sugere 30 dias de validade. Com a chave vencida, toda ação aprovada falha.
 
 A chave de leitura atende o servidor MCP. A outra só é usada depois de uma aprovação.
 
@@ -79,6 +79,8 @@ npm run n8n:run -- evaluationRun
 ```
 
 Leva cerca de 3 minutos, por causa das pausas que respeitam a cota gratuita. Também recalcula o limite de proximidade da busca. Sem este passo, os dois blocos de avaliação do painel ficam vazios.
+
+O `npm run check` compara o README com a avaliação gravada nesta máquina. Se a sua rodada der outro resultado, ele aponta a diferença. Isso é esperado: a confiança que o modelo declara varia, e os números publicados são os da medição do autor.
 
 ## 9. Testar
 

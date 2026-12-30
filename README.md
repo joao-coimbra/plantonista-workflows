@@ -177,7 +177,7 @@ O painel cobre os últimos 7 dias e ignora os incidentes de teste. Os valores s�
 | Tempo de diagnóstico, p95 | Da abertura ao diagnóstico, sem a espera pela pessoa | até 60 s | 13,4 s |
 | Tempo até resolver | Média, da abertura ao fechamento | – | 3,3 min |
 | Ações aprovadas | Aprovações sobre ações decididas por uma pessoa | – | 4 de 5 (80%) |
-| Diagnósticos corretos | Respostas "Sim" sobre o total de respostas | 80% | 3 de 3 respostas (100%) |
+| Diagnósticos corretos | Respostas "Sim" sobre o total de respostas | 80% | 4 de 4 respostas (100%) |
 
 Duas metas não foram atingidas, e as duas por causa de cenários provocados. O 7 derruba a IA do plantonista, e a investigação não termina. O 8 rejeita a ação, e a falha fica sem solução, junto com a do 7. O tempo até resolver é quase todo de espera pelo clique. São poucos casos, escolhidos para exercitar cada caminho, então os números não preveem o uso real.
 
@@ -196,7 +196,7 @@ São 12 casos de teste, com textos que não repetem os da base: 9 com resposta c
 | Só fontes consultadas de verdade | 100% | – |
 | Resultado esperado, incluindo recusar quando não há resposta | 92% | – |
 
-O caso que faltou teve o diagnóstico certo com confiança baixa e virou recusa. A amostra é pequena, e os casos foram escritos para este projeto. O resultado mostra que o mecanismo funciona, não a taxa de acerto em produção.
+O caso que faltou teve o diagnóstico certo com confiança baixa e virou recusa. Em uma instalação do zero, a mesma avaliação acertou os 12 casos: a confiança que o modelo declara varia de uma rodada para outra. A amostra é pequena, e os casos foram escritos para este projeto. O resultado mostra que o mecanismo funciona, não a taxa de acerto em produção.
 
 ## Segurança
 
