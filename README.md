@@ -22,9 +22,11 @@ Entrega do módulo Métricas e Monitoramento de Aplicações Low Code, da UniFEC
 
 ## O problema
 
-O projeto do módulo anterior, uma [triagem de chamados](https://github.com/joao-coimbra/triagem-chamados), recebeu 15 chamados de teste. Cinco falharam na etapa de IA, e o n8n não marcou nenhuma execução como erro. O fluxo tratava a falha por dentro, gravava `Error` em uma tabela e terminava normalmente. Quem olhasse só a tela de execuções concluiria que estava tudo bem.
+Quando uma automação falha, descobrir o motivo é um trabalho manual. Alguém abre a execução no n8n, encontra o nó que falhou, interpreta uma mensagem técnica, procura o procedimento na documentação e tenta lembrar se aquilo já aconteceu. A informação está espalhada, a análise depende de quem conhece o fluxo, e o trabalho que a automação fazia fica parado até lá.
 
-Monitorar o status da execução não basta. É preciso investigar o que aconteceu dentro dela.
+Isso quando alguém percebe a falha. O projeto do módulo anterior, uma [triagem de chamados](https://github.com/joao-coimbra/triagem-chamados), recebeu 15 chamados de teste. Cinco falharam na etapa de IA, e o n8n não marcou nenhuma execução como erro. O fluxo tratava a falha por dentro, gravava `Error` em uma tabela e terminava normalmente. Quem olhasse só a tela de execuções concluiria que estava tudo bem, com um terço dos chamados sem triagem.
+
+O plantonista cuida das duas dificuldades. Ele recebe também as falhas que o fluxo trata por dentro, junta a execução, os procedimentos e o histórico, e entrega a causa provável com as fontes. A pessoa deixa de começar do zero: confere o diagnóstico e decide.
 
 ## Fluxo
 
