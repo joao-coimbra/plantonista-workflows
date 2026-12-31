@@ -5,7 +5,7 @@ import { ROOT, sql } from './lib/compose.mjs';
 import { readEnv } from './setup.mjs';
 
 const REQUIRED = [
-  'README.md', 'docker-compose.yml', '.env.example', 'n8n/SETUP-WORKFLOW.md',
+  'README.md', 'AGENTS.md', 'docker-compose.yml', '.env.example', 'n8n/SETUP-WORKFLOW.md',
   ...['incident-response', 'incident-investigation', 'mcp-ops-server', 'mcp-get-execution-error', 'knowledge-ingestion', 'error-handler', 'evaluation-run'].map((name) => `n8n/${name}.json`),
   ...['order-sync', 'mock-orders-api', 'ticket-triage', 'manual-incident'].map((name) => `n8n/demo/${name}.json`),
   ...['postgres-schema.sql', 'oncall-prompt.md', 'diagnosis.schema.json', 'eval-cases.json', 'mask-sensitive.js', 'credentials.template.json'].map((name) => `configs/${name}`),
@@ -59,7 +59,7 @@ function validate() {
   const env = readEnv();
   const readme = read('README.md');
   const images = exists('docs/images') ? fs.readdirSync(path.join(ROOT, 'docs/images')) : [];
-  const documents = ['README.md', 'n8n/SETUP-WORKFLOW.md', 'docs/decisoes-stack.md'];
+  const documents = ['README.md', 'AGENTS.md', 'n8n/SETUP-WORKFLOW.md', 'docs/decisoes-stack.md'];
   const tracked = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter(Boolean).filter(exists);
   const [evaluation] = sql('SELECT * FROM oncall.v_eval_latest');
 
